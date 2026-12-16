@@ -24,7 +24,7 @@ p:before,p:after{content:'✦';font-size:13px;vertical-align:middle;color:#edbf7
 footer{bottom:4vh;justify-content:center;font:13px system-ui;letter-spacing:3px;text-shadow:0 2px 5px #001}
 @media(max-aspect-ratio:1/1){
 body{background-size:auto 100%}
-section{left:50%;top:14%}h1{font-size:min(12vw,7vh);rotate:-3deg}h1 span,h1 span+span{display:inline;margin:0}p{font-size:16px}
+section{left:50%;top:12%}h1{font-size:min(12vw,7vh);rotate:-3deg}h1 span,h1 span+span{display:inline;margin:0}p{font-size:16px}
 header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;height:36px}footer{font-size:12px}
 }
 </style></head><body>
@@ -218,6 +218,129 @@ for(let i=0;i<pos.length;i+=3){
 }
 snowGeo.setAttribute('position',new T.BufferAttribute(pos,3))
 scene.add(new T.Points(snowGeo,new T.PointsMaterial({size:.045,color:0xc8efff,transparent:true,opacity:.7,depthWrite:false})))
+// 礼盒与冰面保持水平，树冠单独旋转。
+const sphere=new T.SphereGeometry(1,16,12)
+const cube=new T.BoxGeometry()
+const finishes=new Map()
+function part(parent,geometry,color,x,y,z,w,h,d,angle=0){
+  if(!finishes.has(color)) finishes.set(color,new T.MeshPhongMaterial({color,shininess:42,specular:0x49301a}))
+  const mesh=new T.Mesh(geometry,finishes.get(color))
+  mesh.position.set(x,y,z)
+  mesh.scale.set(w,h,d)
+  mesh.rotation.z=angle
+  parent.add(mesh)
+  return mesh
+}
+const ruby=0xc50924, silk=0xffbb41, snow=0xfff4df, brown=0xa95220, boot=0x231421
+const bow=new T.TorusGeometry(1,.17,6,20)
+for(const [x,z,size,color,ribbon,angle] of [
+  [-2.36,1.17,.85,ruby,silk,.34],[-1.63,1.65,.64,0x006c64,silk,-.32],
+  [-2.44,1.94,.44,silk,ruby,-.25],[1.76,1.46,.86,0x941333,silk,-.42],
+  [2.49,1.08,.58,0x005a73,snow,.31],[1.08,2,.52,silk,ruby,.24],
+  [2.05,2.05,.45,0xedeee3,ruby,.19]]){
+  const gift=new T.Group()
+  gift.position.set(x,-3.91,z+.67)
+  gift.rotation.y=angle
+  gift.scale.setScalar(size)
+  scene.add(gift)
+  part(gift,cube,color,0,.39,0,1,.78,1)
+  part(gift,cube,color,0,.83,0,1.07,.18,1.07)
+  for(const side of [-1,1]){
+    part(gift,cube,ribbon,0,.465,0,.16,.93,1.08).rotation.y=side===1?0:tau/4
+    part(gift,bow,ribbon,side*.17,1.05,0,.21,.098,.22,side*.52)
+  }
+  part(gift,sphere,ribbon,0,.97,0,.1,.1,.1)
+}
+const flight=new T.Group()
+scene.add(flight)
+const oval=(...args)=>part(flight,sphere,...args)
+oval(brown,0,0,0,1.02,.46,.43)
+oval(snow,-.98,.17,0,.26,.13,.14,-.51)
+oval(brown,.78,.4,0,.33,.72,.32,-.49)
+oval(ruby,.84,.51,0,.37,.105,.35,.52)
+oval(silk,1.16,.57,.13,.11,.11,.11)
+oval(brown,1.14,.91,0,.46,.42,.36)
+oval(0xffce89,1.48,.81,0,.35,.22,.29)
+oval(0xff1022,1.79,.91,0,.15,.14,.15)
+const nose=glow.clone()
+nose.position.set(1.82,.91,.12)
+nose.material=glow.material.clone()
+nose.material.color.set(0xff3721)
+nose.scale.setScalar(.92)
+flight.add(nose)
+const legs=[]
+for(const side of [-1,1]){
+  oval(brown,.78,1.13,side*.21,.27,.11,.1,-.46)
+  oval(boot,1.31,1.02,side*.32,.066,.085,.046)
+  oval(snow,1.33,1.055,side*.36,.022,.023,.012)
+  const offset=side*.14
+  for(const path of [
+    [[1,1.2],[.95,1.57],[.73,1.84],[.68,2.09]],
+    [[.95,1.55],[1.13,1.77],[1.16,1.96]],[[.74,1.82],[.49,1.94]]]){
+    const curve=new T.CatmullRomCurve3(path.map(([x,y])=>new T.Vector3(x+offset,y,side*.26)))
+    part(flight,new T.TubeGeometry(curve,9,.046,6),silk,0,0,0,1,1,1)
+  }
+  for(const front of [-1,1]){
+    const thigh=new T.Group(),shin=new T.Group()
+    flight.add(thigh)
+    thigh.position.set(front*.63,-.14,side*.21)
+    thigh.add(shin)
+    shin.position.y=-.43
+    part(thigh,sphere,brown,0,-.18,0,.155,.32,.14)
+    part(shin,sphere,brown,0,-.19,0,.086,.29,.086)
+    part(shin,sphere,boot,.03,-.46,0,.125,.13,.1)
+    legs.push({thigh,shin,front,side})
+  }
+}
+// 骑手的红帽、白胡须、靴子与礼物袋
+oval(0x9c1222,-.84,.74,0,.47,.53,.39,-.41)
+oval(silk,-1.01,1.21,0,.23,.08,.23,.25)
+oval(ruby,-.23,.74,0,.486,.59,.42)
+oval(snow,-.23,.39,0,.51,.12,.44)
+oval(boot,-.22,.62,0,.5,.095,.44)
+oval(ruby,-.13,.24,.42,.18,.4,.18,.33)
+oval(boot,0,-.08,.43,.24,.13,.17)
+oval(snow,-.16,1.39,0,.5,.46,.43)
+oval(0xffb982,-.02,1.48,.23,.365,.325,.29)
+oval(snow,.055,1.22,.33,.38,.35,.256)
+oval(boot,.08,1.56,.51,.044,.058,.028)
+oval(0xff9164,.24,1.45,.486,.115,.092,.091)
+oval(ruby,-.33,1.92,0,.4,.48,.39,.72)
+oval(ruby,-.72,2.03,0,.39,.17,.16,.33)
+oval(snow,-1.04,1.88,0,.157,.157,.157)
+oval(snow,-.16,1.739,0,.536,.135,.456,-.08)
+oval(ruby,.16,.82,.39,.39,.15,.155,-.39)
+oval(snow,.44,.7,.4,.1,.16,.16,-.39)
+oval(0x005048,.56,.68,.4,.14,.14,.14)
+const dust=new Float32Array(360)
+const sparkGeo=new T.BufferGeometry()
+sparkGeo.setAttribute('position',new T.BufferAttribute(dust,3))
+flight.add(new T.Points(sparkGeo,new T.PointsMaterial({size:.064,color:0xffcd68,transparent:true,blending:T.AdditiveBlending})))
+function fly(t){
+  const portrait=innerWidth<=innerHeight
+  const phase=(t/18+.31)%1
+  const x=phase*1.4-.2
+  const y=portrait?.218+.008*Math.sin(x*9):.164+.038*Math.sin(x*10)
+  const z=-1.6+Math.cos(phase*tau)*1.3
+  const height=2*(camera.position.z-z)*Math.tan(camera.fov*Math.PI/360)/camera.zoom
+  const size=height*(portrait?.023:.044)
+  flight.scale.setScalar(size)
+  flight.position.set((x-(portrait?.5:.63))*height*camera.aspect,((portrait?.535:.47)-y)*height-.48*size+.06*Math.sin(t*5),z)
+  flight.rotation.y=-.32+.18*Math.sin(phase*tau)
+  flight.rotation.z=.09+.065*Math.sin(t*5)
+  for(const {thigh,shin,side,front} of legs){
+    const stride=t*5+side*.65+front*1.6
+    thigh.rotation.z=front*.64+.58*Math.sin(stride)
+    shin.rotation.z=-front*(.51+.54*Math.cos(stride))
+  }
+  for(let i=0;i<dust.length;i+=3){
+    const u=(i*.618+t*.59)%1
+    dust[i]=-1-u*5
+    dust[i+1]=.21*Math.sin(u*7-t*3)+Math.sin(i*42)*u*.5
+    dust[i+2]=Math.cos(i)*u
+  }
+  sparkGeo.attributes.position.needsUpdate=true
+}
 let zoom=1
 function fit(){
   const w=innerWidth,h=innerHeight,portrait=w<=h
@@ -225,7 +348,7 @@ function fit(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
   renderer.setSize(w,h)
   camera.setViewOffset(w,h,portrait?0:-w*.13,portrait?-h*.035:h*.03,w,h)
-  camera.zoom=zoom*(portrait?Math.min(.76,w/h*1.42):.92)
+  camera.zoom=zoom*(portrait?Math.min(.65,w/h*1.42):.92)
   camera.updateProjectionMatrix()
   uniforms.scale.value=renderer.getPixelRatio()*Math.max(.82,h/790)*camera.zoom*1.36
 }
@@ -286,6 +409,7 @@ function frame(now){
     if(pos[i+1]<-9)pos[i+1]=9
   }
   snowGeo.attributes.position.needsUpdate=true
+  fly(t)
   renderer.render(scene,camera)
   requestAnimationFrame(frame)
 }
