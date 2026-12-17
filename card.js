@@ -201,15 +201,14 @@ const snowfield=new T.BufferGeometry()
 snowfield.setAttribute('position',new T.BufferAttribute(flakes,3))
 pop.add(new T.Points(snowfield,new T.PointsMaterial({color:0xfff6d5,size:.032})))
 scene.add(new T.AmbientLight(0xffffff,2))
-const duration=5.4
+const duration=4.8
 const finale=.825
 const batches=[
-  {start:.355,end:.475,items:lamps,notes:[72,76]},
-  {start:.465,end:.605,items:[evergreen],notes:[79]},
-  {start:.59,end:.73,items:[santa,deer],notes:[81,83]},
-  {start:.72,end:.845,items:[train],notes:[84,88]}
+  {start:.40,end:.55,items:[...lamps,evergreen],notes:[72,76,79]},
+  {start:.56,end:.70,items:[santa,deer],notes:[81,83]},
+  {start:.71,end:.845,items:[train],notes:[84,88]}
 ]
-const layers=batches.flatMap(({start,end,items})=>items.map((mesh,i)=>[mesh,start+i*.014,end+i*.014]))
+const layers=batches.flatMap(({start,end,items})=>items.map(mesh=>[mesh,start,end]))
 const cues=[[.16,[67,72]],...batches.map(b=>[b.start,b.notes]),[finale,[84,88,91,96]]]
 const foilColors=[0xffcf54,0xffe9ab,0xe02a43,0x40cba5,0xffaa33]
 const pieces=Array.from({length:220},(_,i)=>({

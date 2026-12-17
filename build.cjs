@@ -6,5 +6,5 @@ for (const file of ['lake.png', 'GreatVibes.ttf','theatre.png','cast.png','villa
   const type = file.endsWith('png') ? 'image/png' : 'font/ttf'
   page = page.replace(file, 'data:' + type + ';base64,' + fs.readFileSync(file).toString('base64'))
 }
-// 上一版保留在首页，四幕版独立发布。
+// 上一版保留在首页，第二版独立发布。
 fs.writeFileSync('v2.html', page.replace('/* license */', () => '/*' + read('OFL.txt') + '*/'))
