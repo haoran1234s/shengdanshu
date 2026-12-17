@@ -4,7 +4,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='28'%3E🎄%3C/text%3E%3C/svg%3E">
 <style>
 /* license */
-@font-face{font-family:Script;src:url(GreatVibes.ttf);font-display:swap}
+@font-face{font-family:Script;src:url(GreatVibes-title.ttf);font-display:swap}
 body{margin:0;overflow:hidden;background:#02142a url(lake-small.webp) center/100% 100% no-repeat;height:100dvh;color:#fff3d3;user-select:none}
 canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
@@ -40,7 +40,15 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 #tools[hidden]{display:none}
 #hint{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;text-align:center;font:13px system-ui;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 4px #001}
 @media(max-width:720px){#mail{bottom:7.8%;font-size:12px;gap:4px}#mail svg{width:48px;height:36px}footer{bottom:2%}}
+#boot{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 52%,#123958ee,#020e22f5);font:14px system-ui;letter-spacing:2px}
+#boot[hidden],#retry[hidden]{display:none}
+#boot b{font:44px Georgia;color:#ffdd91;animation:bob 2s infinite}
+#boot progress{appearance:none;width:min(68vw,300px);height:4px;border:0;margin:22px auto 14px;border-radius:9px;overflow:hidden;background:#ffffff26;accent-color:#ffd477}
+#boot progress::-webkit-progress-bar{background:transparent}
+#boot progress::-webkit-progress-value{background:linear-gradient(90deg,#be8138,#ffe5a1)}
+#retry{margin:16px auto;width:auto;padding:0 18px;border-radius:30px}
 </style></head><body>
+<div id="boot"><b>❄</b><progress id="meter" max="100" value="0" aria-label="圣诞树加载进度"></progress><div id="statusText" role="status">准备雪景 · 0%</div><button id="retry" hidden onclick="location.reload()">重新加载</button></div>
 <canvas aria-label="可拖动旋转的三维圣诞树"></canvas>
 <section><h1><span>Merry</span> <span>Christmas</span></h1><p>圣诞快乐</p></section>
 <header><div class="brand"><svg viewBox="0 0 32 32"><path id="flake" d="M16 1v30m-4-27 4 4 4-4m-8 24 4-4 4 4"/><use href="#flake" transform="rotate(60 16 16)"/><use href="#flake" transform="rotate(120 16 16)"/></svg>NOËL · 12.25</div>
@@ -60,6 +68,50 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 <script src="three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s)
+function report(n,message){
+  $('#meter').value=n
+  $('#statusText').textContent=message+' · '+n+'%'
+}
+function failed(error){
+  console.error('场景加载失败',error)
+  $('#statusText').textContent='场景未能加载，请检查网络或浏览器'
+  $('#retry').hidden=false
+}
+async function startScene(){
+  report(5,'准备雪景')
+  if(!window.THREE){
+    const controller=new AbortController()
+    const timeout=setTimeout(()=>controller.abort(),16000)
+    try{
+      const response=await fetch('three.min.js',{signal:controller.signal})
+      if(!response.ok)throw Error(response.status)
+      const reader=response.body.getReader()
+      const parts=[]
+      let size=0
+      while(true){
+        const {done,value}=await reader.read()
+        if(done)break
+        parts.push(value)
+        size+=value.length
+        report(5+Math.min(75,Math.floor(75*size/669884)),'加载圣诞树')
+      }
+      const url=URL.createObjectURL(new Blob(parts,{type:'text/javascript'}))
+      try{
+        await new Promise((resolve,reject)=>{
+          const script=document.createElement('script')
+          script.onload=resolve
+          script.onerror=reject
+          script.src=url
+          document.head.append(script)
+        })
+      }finally{URL.revokeObjectURL(url)}
+    }finally{clearTimeout(timeout)}
+  }
+  report(82,'点亮星光')
+  await new Promise(resolve=>requestAnimationFrame(resolve))
+  initScene()
+}
+function initScene(){
 let audio, music
 function chime(notes, gap=.12){
   if(!audio || !music) return
@@ -118,7 +170,6 @@ function upgradeLake(){
     lake.needsUpdate=true
   }).catch(()=>console.warn('雪景原图暂不可用，保留预览'))
 }
-window.addEventListener('load',upgradeLake,{once:true})
 camera.position.z=15
 const tree=new T.Group()
 scene.add(tree)
@@ -334,6 +385,7 @@ canvas.onwheel=e=>{
   fit()
 }
 const cardDialog=$('#card')
+let first=true
 function frame(now){
   if(cardDialog.open){
     cardDialog.addEventListener('close',()=>requestAnimationFrame(frame),{once:true})
@@ -366,8 +418,19 @@ function frame(now){
   }
   snowGeo.attributes.position.needsUpdate=true
   renderer.render(scene,camera)
+  if(first && lake.image){
+    first=false
+    report(100,'圣诞快乐')
+    performance.mark('scene-ready')
+    $('#boot').hidden=true
+    setTimeout(upgradeLake,1200)
+  }
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+report(94,'布置圣诞树')
+requestAnimationFrame(now=>{try{frame(now)}catch(error){failed(error)}})
+/* card-entry */
+}
+startScene().catch(failed)
 </script>
-<script src="card.js"></script></body></html>
+</body></html>

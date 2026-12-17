@@ -2,7 +2,7 @@
 const mail=$('#mail')
 const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const tools=$('#tools')
-let loading,requestId=0
+let loading,requestId=0,prepared=0
 function prepare(){
   return loading??=initialize().catch(error=>{
     loading=null
@@ -14,7 +14,7 @@ mail.onclick=async()=>{
   const id=++requestId
   dialog.showModal()
   stage.focus()
-  hint.textContent='正在准备圣诞剧场…'
+  hint.textContent='正在准备圣诞剧场 · '+prepared+' / 4'
   const openCard=await prepare()
   if(!dialog.open||id!==requestId)return
   if(openCard)openCard()
@@ -29,15 +29,20 @@ function preload(){
 if(document.readyState==='complete')preload()
 else window.addEventListener('load',preload,{once:true})
 async function initialize(){
-async function artwork(src){
+async function artwork(src,preview=false){
   const img=new Image()
-  img.fetchPriority=dialog.open?'high':'low'
+  img.fetchPriority=preview?'high':'low'
   img.src=src
   await img.decode()
+  if(preview){
+    prepared++
+    if(dialog.open)hint.textContent='正在准备圣诞剧场 · '+prepared+' / 4'
+  }
   return img
 }
+prepared=0
 let [arch,cast,village,express]=await Promise.all([
-  artwork('theatre-small.webp'),artwork('cast-small.webp'),artwork('village-small.webp'),artwork('express-small.webp')
+  artwork('theatre-small.webp',true),artwork('cast-small.webp',true),artwork('village-small.webp',true),artwork('express-small.webp',true)
 ])
 const redraw=[]
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
@@ -469,7 +474,7 @@ async function refresh(){
 }
 if(!document.fonts.check('58px Script'))document.fonts.load('58px Script').then(refresh).catch(()=>{})
 if(location.protocol.startsWith('http')){
-  Promise.allSettled(['theatre.webp','cast.webp','village.webp','express.webp'].map(artwork)).then(results=>{
+  Promise.allSettled(['theatre.webp','cast.webp','village.webp','express.webp'].map(src=>artwork(src))).then(results=>{
     arch=results[0].value??arch
     cast=results[1].value??cast
     village=results[2].value??village
