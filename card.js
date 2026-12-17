@@ -36,7 +36,10 @@ async function artwork(src){
   await img.decode()
   return img
 }
-const [arch,cast,village,express]=await Promise.all([artwork('theatre.webp'),artwork('cast.webp'),artwork('village.webp'),artwork('express.webp'),document.fonts.load('58px Script')])
+let [arch,cast,village,express]=await Promise.all([
+  artwork('theatre-small.webp'),artwork('cast-small.webp'),artwork('village-small.webp'),artwork('express-small.webp')
+])
+const redraw=[]
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h,mask){
   const regions=[
@@ -51,7 +54,7 @@ function print(c,index,x,y,w,h,mask){
   c.translate(-left,-top)
   c.clip(new Path2D(outline))
   if(mask)c.clip(new Path2D(mask),'evenodd')
-  c.drawImage(cast,0,0)
+  c.drawImage(cast,0,0,1536,1024)
   c.restore()
 }
 const red='#94132a', gold='#ffd47c', ivory='#fff1d0'
@@ -79,8 +82,16 @@ function sheet(parent,w,h,x,y,z,paint){
     return g
   }
   const foil=gradient(0,0,w*100,h*100,'#b36822','#fff3a7','#d88c27','#fff4bc','#c8882c')
-  paint({c,box,path,dot,label,gradient,foil})
   const tex=new T.CanvasTexture(paper)
+  function renderPaper(){
+    c.clearRect(0,0,w*100,h*100)
+    c.save()
+    paint({c,box,path,dot,label,gradient,foil})
+    c.restore()
+    tex.needsUpdate=true
+  }
+  renderPaper()
+  redraw.push(renderPaper)
   tex.colorSpace=T.SRGBColorSpace
   tex.anisotropy=4
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:.35}))
@@ -207,10 +218,11 @@ const outside='M0 0H1536V1024H0Z'
 const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264,outside+'M0 20H168V118L132 150Q92 185 0 162Z'),1.42,-1.88)
 const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218,outside+'M990 286H1290V453L1202 462L1156 504L1120 515L990 530Z'),2.04,1.89)
 const lamps=[-3.05,3.05].map(x=>fold(1.48,2.85,({c})=>{
-  c.drawImage(express,0,0,296,1024,0,0,82,285)
+  c.drawImage(express,0,0,296*express.width/1536,express.height,0,0,82,285)
 },.82,x))
 const train=fold(2.06,.79,({c})=>{
-  c.drawImage(express,366,280,1150,510,0,0,180,79)
+  const sx=express.width/1536,sy=express.height/1024
+  c.drawImage(express,366*sx,280*sy,1150*sx,510*sy,0,0,180,79)
 },1.8,-.12)
 for(const mesh of [santa,deer,evergreen,...lamps,train]){
   mesh.material.alphaTest=.79
@@ -448,6 +460,26 @@ $('#plus').onclick=()=>view(cam.zoom+.25)
 $('#minus').onclick=()=>view(cam.zoom-.25)
 $('#reset').onclick=reset
 stage.tabIndex=0
+// 预览与原图沿用同一组纸张和关节，替换纹理不重播动画。
+async function refresh(){
+  for(const draw of redraw){
+    draw()
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+  }
+}
+if(!document.fonts.check('58px Script'))document.fonts.load('58px Script').then(refresh).catch(()=>{})
+if(location.protocol.startsWith('http')){
+  Promise.allSettled(['theatre.webp','cast.webp','village.webp','express.webp'].map(artwork)).then(results=>{
+    arch=results[0].value??arch
+    cast=results[1].value??cast
+    village=results[2].value??village
+    express=results[3].value??express
+    sky.material.map.dispose()
+    sky.material.map.image=village
+    sky.material.map.needsUpdate=true
+    refresh()
+  })
+}
 return openCard
 }
 })()

@@ -4,8 +4,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='28'%3E🎄%3C/text%3E%3C/svg%3E">
 <style>
 /* license */
-@font-face{font-family:Script;src:url(GreatVibes.ttf)}
-body{margin:0;overflow:hidden;background:#02142a url(lake.webp) center/100% 100% no-repeat;height:100dvh;color:#fff3d3;user-select:none}
+@font-face{font-family:Script;src:url(GreatVibes.ttf);font-display:swap}
+body{margin:0;overflow:hidden;background:#02142a url(lake-small.webp) center/100% 100% no-repeat;height:100dvh;color:#fff3d3;user-select:none}
 canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 header,footer{position:fixed;left:4vw;right:4vw;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
@@ -107,6 +107,18 @@ const lake=new T.TextureLoader().setCrossOrigin(null).load(getComputedStyle(docu
 lake.colorSpace=T.SRGBColorSpace
 lake.center.set(.5,.5)
 scene.background=lake
+function upgradeLake(){
+  if(!location.protocol.startsWith('http'))return
+  const image=new Image()
+  image.fetchPriority='low'
+  image.src='lake.webp'
+  image.decode().then(()=>{
+    lake.dispose()
+    lake.image=image
+    lake.needsUpdate=true
+  }).catch(()=>console.warn('雪景原图暂不可用，保留预览'))
+}
+window.addEventListener('load',upgradeLake,{once:true})
 camera.position.z=15
 const tree=new T.Group()
 scene.add(tree)
