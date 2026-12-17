@@ -96,10 +96,33 @@ const inside=sheet(cover,8,5,0,2.5,-.025,({c,box,label,gradient,foil})=>{
   for(const x of [48,752]){
     for(let i=0;i<8;i++)label('✦',x,112+i*44,(12+i%3*5)+'px serif',foil)
   }
-  label('Merry Christmas',400,292,'89px Script',foil)
-  label('愿每个冬夜，都有一盏灯为你而亮。',400,375,'38px SimSun,serif',ivory)
+  for(const [x,y,r] of [[213,165,86],[400,101,126],[589,187,106]]){
+    c.save()
+    c.translate(x,y)
+    c.scale(1,.25)
+    const shadow=c.createRadialGradient(0,0,0,0,0,r)
+    shadow.addColorStop(0,'#230010ae')
+    shadow.addColorStop(1,'#23001000')
+    box(-r,-r,2*r,2*r,shadow)
+    c.restore()
+  }
   label('✦    ──────    ❄    ──────    ✦',400,445,'23px serif',gold)
 })
+const words=sheet(cover,8,5,0,2.5,-.035,({c,label,foil})=>{
+  c.translate(0,500);c.scale(1,-1)
+  label('Merry Christmas',400,292,'89px Script',foil)
+  label('愿每个冬夜，都有一盏灯为你而亮。',400,375,'38px SimSun,serif',ivory)
+})
+words.material.side=T.BackSide
+words.material.alphaTest=.01
+words.material.transparent=true
+words.material.depthWrite=false
+const ink={value:0}
+words.material.onBeforeCompile=shader=>{
+  shader.uniforms.ink=ink
+  shader.fragmentShader='uniform float ink;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+    '#include <map_fragment>\nif(vMapUv.x + step(.65,vMapUv.y)*.8 > ink) discard;')
+}
 const back=groupAt(book,0,-2.5,0)
 part(back,cube,0x7e1120,0,2.5,-.06,8,5,.11)
 const sky=new T.Mesh(new T.PlaneGeometry(7.96,4.95),new T.MeshBasicMaterial({map:new T.Texture(village)}))
@@ -120,11 +143,9 @@ northernLights.material.transparent=true
 northernLights.material.blending=T.AdditiveBlending
 northernLights.material.depthWrite=false
 const pop=groupAt(back,0,0,.01)
-const layers=[]
 function fold(depth,height,paint,width=8,x=0){
   const pivot=groupAt(pop,x,0,depth)
   pivot.userData.depth=depth
-  layers.push(pivot)
   return sheet(pivot,width,height,0,height/2,0,paint)
 }
 const evergreen=fold(.69,3.64,({c})=>print(c,1,0,0,216,364),2.16)
@@ -149,7 +170,7 @@ for(const sign of [-1,1]){
     v.setX(i,v.getX(i)+sign*.62*Math.exp(-((v.getY(i)+.8)**2)))
   }
 }
-fold(1.28,5.45,({c})=>c.drawImage(arch,0,0,800,545))
+const frame=fold(1.28,5.45,({c})=>c.drawImage(arch,0,0,800,545))
 const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264),1.42,-1.88)
 const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218),2.04,1.89)
 for(const mesh of [santa,deer,evergreen]){
@@ -174,6 +195,57 @@ const snowfield=new T.BufferGeometry()
 snowfield.setAttribute('position',new T.BufferAttribute(flakes,3))
 pop.add(new T.Points(snowfield,new T.PointsMaterial({color:0xfff6d5,size:.032})))
 scene.add(new T.AmbientLight(0xffffff,2))
+const layers=[[evergreen,.43,.585],[santa,.555,.70],[deer,.67,.815]]
+const foilColors=[0xffcf54,0xffe9ab,0xe02a43,0x40cba5,0xffaa33]
+const pieces=Array.from({length:220},(_,i)=>({
+  side:i%2?1:-1,delay:rand()*.22,vx:rand()*9-5,vy:7+rand()*7,
+  vz:rand()*2.1,spin:rand()*13+5,s:rand()*.07+.055
+}))
+const confetti=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide}),pieces.length)
+const scrap=new T.Object3D()
+pieces.forEach((p,i)=>confetti.setColorAt(i,new T.Color(foilColors[i%foilColors.length])))
+confetti.frustumCulled=false
+book.add(confetti)
+const rays=new Float32Array(3*48*6)
+const fireworks=new T.BufferGeometry()
+fireworks.setAttribute('position',new T.BufferAttribute(rays,3))
+const sparks=new T.LineSegments(fireworks,new T.LineBasicMaterial({color:0xffd47a,transparent:true,blending:T.AdditiveBlending}))
+sparks.frustumCulled=false
+book.add(sparks)
+let elapsed=0
+function celebrate(time){
+  confetti.visible=target===1 && time>0 && time<3.4
+  sparks.visible=confetti.visible && time<2
+  if(sparks.visible){
+    for(let i=0;i<144;i++){
+      const burst=Math.floor(i/48)
+      const age=T.MathUtils.clamp(time-burst*.34,0,1)
+      const a=i*tau/48
+      const radius=(1.2+.42*Math.sin(i*37))*(1-(1-age)**3)
+      for(let end=0;end<2;end++){
+        const r=radius*(1-end*.38*(1-age))
+        const j=i*6+end*3
+        rays[j]=[-4.1,4.1,0][burst]+Math.cos(a)*r
+        rays[j+1]=[1.86,1.56,3.05][burst]+Math.sin(a)*r-.52*age*age
+        rays[j+2]=-.58
+      }
+    }
+    fireworks.attributes.position.needsUpdate=true
+  }
+  if(!confetti.visible)return
+  pieces.forEach(({side,delay,vx,vy,vz,spin,s},i)=>{
+    const t=Math.max(0,time-delay),f=spin*t+i
+    // 水平阻力让纸屑逐渐减速，下落时轻摆。
+    const drift=(1-Math.exp(-2*t))*.5
+    scrap.position.set(side*(3.12+vx*drift)+.18*Math.sin(f*.5),-1.8+vy*t-5.7*t*t,1.9+vz*drift)
+    scrap.rotation.set(f,f*.36,f*.65)
+    const size=t>0?s*(1-T.MathUtils.smoothstep(t,1.5,2.8)):0
+    scrap.scale.set(size,size*(i%3?1.85:1),1)
+    scrap.updateMatrix()
+    confetti.setMatrixAt(i,scrap.matrix)
+  })
+  confetti.instanceMatrix.needsUpdate=true
+}
 function fitCard(){
   if(!engine)return
   cam.aspect=innerWidth/innerHeight
@@ -185,8 +257,16 @@ window.addEventListener('resize',fitCard)
 function animate(now){
   const dt=Math.min(.1,(now-last)/1000)
   last=now
-  progress=target ? Math.min(target,progress+dt*.47) : Math.max(0,progress-dt*.82)
-  const enter=ease(0,.28),open=ease(.32,.73),reveal=ease(.65,1)
+  const previous=progress
+  if(target)elapsed+=dt
+  progress=target ? Math.min(1,elapsed/4.8) : Math.max(0,progress-dt*.85)
+  const enter=ease(0,.11),open=ease(.15,.355),reveal=ease(.34,.5)
+  for(const [cue,notes] of [[.16,[67,72]],[.43,[76]],[.555,[79]],[.67,[83]],[.79,[84,88,91,96]]]){
+    if(previous<cue && progress>=cue)chime(notes,.095)
+  }
+  if(previous<1 && progress===1)hint.textContent='拖动欣赏立体贺卡'
+  ink.value=1.82*ease(.775,1)
+  celebrate(elapsed-3.78)
   const w=cam.position.z*Math.tan(cam.fov*Math.PI/360)
   book.position.set((1-enter)*w*cam.aspect*.82,(enter-1)*w*.79+open*1.46,0)
   book.rotation.set(.31*(1-open)+(.2+pitch)*open,-.14*(1-open)+yaw*open+.08*Math.sin(now*.001), (enter-1)*.32+.08*(1-open))
@@ -195,13 +275,19 @@ function animate(now){
   front.material.side=T.FrontSide
   inside.material.side=T.BackSide
   pop.visible=open>.05
-  for(const [i,pivot] of layers.entries()){
-    const k=ease(.4+i*.023,.7+i*.024)
-    pivot.scale.y=Math.max(.001,k)
-    pivot.rotation.x=(1-k)*1.15
-    pivot.position.z=pivot.userData.depth*open
+  // 台口从后页向前移动，纸偶从前页的折痕翻起，略微回弹。
+  frame.parent.position.z=1.28*open
+  for(const [mesh,begin,end] of layers){
+    const pivot=mesh.parent
+    const k=ease(begin,end)
+    pivot.visible=k>0
+    pivot.position.y=-Math.tan(1.92-Math.PI/2)*pivot.userData.depth+.03
+    pivot.rotation.x=(1-k)*1.91-.11*Math.sin(k*Math.PI*2)**2*k
   }
-  for(const curtain of curtains)curtain.scale.set(1-.84*reveal,open,1)
+  for(const curtain of curtains){
+    curtain.position.z=1.13*open
+    curtain.scale.set(1-.84*reveal,1,1)
+  }
   northernLights.position.y=3.56+.08*Math.sin(now*.001)
   northernLights.material.opacity=.65+.34*Math.sin(now*.0016)
   santa.parent.rotation.z=.032*Math.sin(now*.004)
@@ -227,17 +313,12 @@ mail.onclick=()=>{
   dialog.showModal()
   stage.focus()
   yaw=pitch=0
-  target=.3
+  target=1
+  elapsed=0
   last=performance.now()
-  hint.textContent='轻触票根，开启圣诞剧场'
+  hint.textContent=''
   chime([72,79])
   requestAnimationFrame(animate)
-}
-function unseal(){
-  if(target!==.3)return
-  target=1
-  hint.textContent='拖动欣赏立体贺卡'
-  chime([72,76,79,84,88,91],.19)
 }
 function close(){
   target=0
@@ -256,9 +337,8 @@ stage.onpointermove=e=>{
   pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,-.1,.13)
   drag={x:e.clientX,y:e.clientY}
 }
-stage.onpointerup=()=>{drag=null;unseal()}
+stage.onpointerup=()=>{drag=null}
 stage.onpointercancel=()=>drag=null
 stage.tabIndex=0
-stage.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')unseal()}
 })()
 
