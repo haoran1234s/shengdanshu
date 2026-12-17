@@ -10,8 +10,8 @@ const assets=['lake','theatre','cast','village','express'].map(name=>{
   return [offline?'data:image/webp;base64,'+data.toString('base64'):file,data.length]
 })
 if(!offline){
-  const links=assets.map(([file])=>`<link rel="preload" as="fetch" crossorigin href="${file}">`).join('\n')
-  page=page.replace('<title>',links+'\n<title>')
+  // 首屏只预加载背景图，避免 4 张贺卡大图抢占首屏带宽。
+  page=page.replace('<title>',`<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="${assets[0][0]}">\n<title>`)
 }
 page=page.replace('/* assets */[]',()=>JSON.stringify(assets))
 page=page.replace('GreatVibes-title.ttf','data:font/ttf;base64,'+fs.readFileSync('GreatVibes-title.ttf').toString('base64'))

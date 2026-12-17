@@ -1,10 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preload" as="fetch" crossorigin href="lake-q90.webp">
-<link rel="preload" as="fetch" crossorigin href="theatre-q90.webp">
-<link rel="preload" as="fetch" crossorigin href="cast-q90.webp">
-<link rel="preload" as="fetch" crossorigin href="village-q90.webp">
-<link rel="preload" as="fetch" crossorigin href="express-q90.webp">
+<link rel="preload" as="fetch" crossorigin fetchpriority="high" href="lake-q90.webp">
 <title>极光圣诞夜 · Merry Christmas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='28'%3E🎄%3C/text%3E%3C/svg%3E">
 <style>
@@ -136,6 +132,7 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 #tools #reset{width:72px;border-radius:24px;font:14px system-ui}
 #tools[hidden]{display:none}
 #hint{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;text-align:center;font:13px system-ui;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 4px #001}
+#card[data-loading] #hint{bottom:50%;transform:translateY(50%);font-size:15px;letter-spacing:2px}
 @media(max-width:720px){#mail{bottom:7.8%;font-size:12px;gap:4px}#mail svg{width:48px;height:36px}footer{bottom:2%}}
 #boot{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 50% 52%,#123958ee,#020e22f5);font:14px system-ui;letter-spacing:2px}
 #boot[hidden],#retry[hidden]{display:none}
@@ -245,45 +242,64 @@ function failed(error){
   $('#statusText').textContent='场景未能加载，请检查网络或浏览器'
   $('#retry').hidden=false
 }
-async function startScene(){
-  report(1,'加载中')
-  const assets=[["lake-q90.webp",235258],["theatre-q90.webp",431476],["cast-q90.webp",672008],["village-q90.webp",746812],["express-q90.webp",415764]]
-  const total=assets.reduce((sum,item)=>sum+item[1],0)
-  let loaded=0
-  async function loadImage([src,size]){
-    const img=new Image()
-    if(src.startsWith('data:')){
-      img.src=src
-      await img.decode()
-      loaded+=size
-    }else{
-      const response=await fetch(src,{signal:AbortSignal.timeout(90000)})
-      if(!response.ok)throw Error('图片加载失败 '+src)
-      const reader=response.body.getReader()
-      const parts=[]
-      while(true){
-        const {done,value}=await reader.read()
-        if(done)break
-        parts.push(value)
-        loaded+=value.length
-        report(Math.min(90,1+Math.floor(89*loaded/total)),'加载中')
-      }
-      const url=URL.createObjectURL(new Blob(parts,{type:'image/webp'}))
-      try{
-        img.src=url
-        await img.decode()
-      }finally{URL.revokeObjectURL(url)}
-    }
-    report(Math.min(90,1+Math.floor(89*loaded/total)),'加载中')
+async function loadImage([src,size],onProgress,priority,signal){
+  const img=new Image()
+  if(src.startsWith('data:')){
+    img.src=src
+    await img.decode()
+    onProgress(size)
     return img
   }
-  const images=await Promise.all(assets.map(loadImage))
+  const response=await fetch(src,{signal,priority})
+  if(!response.ok)throw Error('图片加载失败 '+src)
+  const reader=response.body.getReader()
+  const parts=[]
+  let receivedBytes=0
+  try{
+    while(true){
+      const {done,value}=await reader.read()
+      if(done)break
+      parts.push(value)
+      receivedBytes+=value.length
+      onProgress(Math.min(size,receivedBytes))
+    }
+  }finally{reader.releaseLock()}
+  const url=URL.createObjectURL(new Blob(parts,{type:'image/webp'}))
+  try{
+    img.src=url
+    await img.decode()
+  }finally{URL.revokeObjectURL(url)}
+  onProgress(size)
+  return img
+}
+function loadGroup(list,onPercent,priority){
+  const total=list.reduce((sum,item)=>sum+item[1],0)
+  const counts=list.map(()=>0)
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(Error('图片加载超时')),90000)
+  let last=-1,aborted=false
+  const notify=()=>{
+    if(aborted)return
+    const sum=counts.reduce((a,b)=>a+b,0)
+    const pct=total?Math.floor(Math.min(1,sum/total)*100):100
+    if(pct!==last){last=pct;onPercent(pct)}
+  }
+  // 任一图片失败时立即中止同批其余请求，避免旧进度覆盖失败提示。
+  return Promise.all(list.map((item,i)=>loadImage(item,n=>{counts[i]=n;notify()},priority,controller.signal)))
+    .catch(error=>{aborted=true;controller.abort(error);throw error})
+    .finally(()=>clearTimeout(timer))
+}
+async function startScene(){
+  report(1,'加载中')
+  const [lakeAsset,...cardAssets]=[["lake-q90.webp",235258],["theatre-q90.webp",431476],["cast-q90.webp",672008],["village-q90.webp",746812],["express-q90.webp",415764]]
+  // 仅等待主场景原画和标题字体就绪，首屏渲染后再后台预载贺卡原画。
+  const [lakeImage]=await loadGroup([lakeAsset],pct=>report(1+Math.floor(pct*.89),'加载中'),'high')
   await document.fonts.load('58px Script')
   report(92,'加载中')
   await new Promise(resolve=>requestAnimationFrame(resolve))
-  initScene(images)
+  initScene(lakeImage,cardAssets)
 }
-function initScene(images){
+function initScene(lakeImage,cardAssets){
 let audio, music
 function chime(notes, gap=.12){
   if(!audio || !music) return
@@ -327,7 +343,7 @@ const T=THREE, canvas=$('canvas')
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.1,80)
 // 让光点直接与湖面混合，避免透明画布叠加时出现黑边。
-const lake=new T.Texture(images[0])
+const lake=new T.Texture(lakeImage)
 lake.needsUpdate=true
 lake.colorSpace=T.SRGBColorSpace
 lake.center.set(.5,.5)
@@ -547,7 +563,7 @@ canvas.onwheel=e=>{
   fit()
 }
 const cardDialog=$('#card')
-let first=true
+let first=true,warmCard=()=>{}
 function frame(now){
   if(cardDialog.open){
     cardDialog.addEventListener('close',()=>requestAnimationFrame(frame),{once:true})
@@ -585,7 +601,7 @@ function frame(now){
     report(100,'圣诞快乐')
     performance.mark('scene-ready')
     $('#boot').hidden=true
-
+    requestAnimationFrame(()=>warmCard())
   }
   requestAnimationFrame(frame)
 }
@@ -2993,12 +3009,61 @@ $('#nativeShare').onclick=async()=>{
 const mail=$('#mail')
 const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const tools=$('#tools')
-const [,arch,cast,village,express]=images
-mail.onclick=()=>{
-  dialog.showModal()
-  stage.focus()
-  openCard()
+let cardApi=null,loading=null,requestId=0,cardPercent=0
+// 首屏完成后静默加载原画并预热 WebGL，保持与此前完全一致的清晰度。
+function prepare(){
+  if(cardApi)return Promise.resolve(cardApi)
+  if(loading)return loading
+  const task=loadGroup(cardAssets,pct=>{
+    if(loading!==task||cardApi)return
+    cardPercent=pct
+    if(dialog.open)hint.textContent='正在准备圣诞来信 · '+pct+'%'
+  },'low').then(list=>{
+    cardApi=buildCard(list)
+    return cardApi
+  }).catch(error=>{
+    if(loading===task){loading=null;cardPercent=0}
+    console.error('贺卡加载失败',error)
+    return null
+  })
+  return loading=task
 }
+function dismissLoading(){
+  requestId++
+  delete dialog.dataset.loading
+  hint.textContent=''
+  tools.hidden=true
+  if(dialog.open)dialog.close()
+  mail.focus()
+}
+function closeDialog(){
+  if(cardApi && !('loading' in dialog.dataset))cardApi.close()
+  else dismissLoading()
+}
+$('#shut').onclick=closeDialog
+dialog.oncancel=e=>{e.preventDefault();closeDialog()}
+warmCard=()=>{prepare()}
+mail.onclick=async()=>{
+  const id=++requestId
+  if(!dialog.open)dialog.showModal()
+  stage.focus()
+  if(cardApi){
+    delete dialog.dataset.loading
+    cardApi.open()
+    return
+  }
+  dialog.dataset.loading=''
+  hint.textContent='正在准备圣诞来信 · '+cardPercent+'%'
+  const ready=await prepare()
+  if(!dialog.open||id!==requestId)return
+  if(ready){
+    delete dialog.dataset.loading
+    ready.open()
+  }else{
+    hint.textContent='来信未能加载，请关闭后重试'
+  }
+}
+function buildCard([arch,cast,village,express]){
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h,mask){
   const regions=[
@@ -3327,7 +3392,7 @@ function fitCard(){
   view(cam.zoom)
   engine.setSize(innerWidth,innerHeight)
 }
-window.addEventListener('resize',fitCard)
+// 仅在渲染器预热完成后绑定 resize，避免异常时残留监听。
 function animate(now){
   const dt=Math.min(.1,(now-last)/1000)
   last=now
@@ -3397,8 +3462,6 @@ function close(){
   reset()
   hint.textContent=''
 }
-$('#shut').onclick=close
-dialog.oncancel=e=>{e.preventDefault();close()}
 stage.onpointerdown=e=>{
   stage.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -3436,6 +3499,9 @@ const engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
 engine.setPixelRatio(Math.min(2,devicePixelRatio))
 fitCard()
 engine.render(scene,cam)
+window.addEventListener('resize',fitCard)
+return {open:openCard,close}
+}
 })()
 
 

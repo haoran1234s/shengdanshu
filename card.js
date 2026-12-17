@@ -2,12 +2,61 @@
 const mail=$('#mail')
 const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const tools=$('#tools')
-const [,arch,cast,village,express]=images
-mail.onclick=()=>{
-  dialog.showModal()
-  stage.focus()
-  openCard()
+let cardApi=null,loading=null,requestId=0,cardPercent=0
+// 首屏完成后静默加载原画并预热 WebGL，保持与此前完全一致的清晰度。
+function prepare(){
+  if(cardApi)return Promise.resolve(cardApi)
+  if(loading)return loading
+  const task=loadGroup(cardAssets,pct=>{
+    if(loading!==task||cardApi)return
+    cardPercent=pct
+    if(dialog.open)hint.textContent='正在准备圣诞来信 · '+pct+'%'
+  },'low').then(list=>{
+    cardApi=buildCard(list)
+    return cardApi
+  }).catch(error=>{
+    if(loading===task){loading=null;cardPercent=0}
+    console.error('贺卡加载失败',error)
+    return null
+  })
+  return loading=task
 }
+function dismissLoading(){
+  requestId++
+  delete dialog.dataset.loading
+  hint.textContent=''
+  tools.hidden=true
+  if(dialog.open)dialog.close()
+  mail.focus()
+}
+function closeDialog(){
+  if(cardApi && !('loading' in dialog.dataset))cardApi.close()
+  else dismissLoading()
+}
+$('#shut').onclick=closeDialog
+dialog.oncancel=e=>{e.preventDefault();closeDialog()}
+warmCard=()=>{prepare()}
+mail.onclick=async()=>{
+  const id=++requestId
+  if(!dialog.open)dialog.showModal()
+  stage.focus()
+  if(cardApi){
+    delete dialog.dataset.loading
+    cardApi.open()
+    return
+  }
+  dialog.dataset.loading=''
+  hint.textContent='正在准备圣诞来信 · '+cardPercent+'%'
+  const ready=await prepare()
+  if(!dialog.open||id!==requestId)return
+  if(ready){
+    delete dialog.dataset.loading
+    ready.open()
+  }else{
+    hint.textContent='来信未能加载，请关闭后重试'
+  }
+}
+function buildCard([arch,cast,village,express]){
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h,mask){
   const regions=[
@@ -336,7 +385,7 @@ function fitCard(){
   view(cam.zoom)
   engine.setSize(innerWidth,innerHeight)
 }
-window.addEventListener('resize',fitCard)
+// 仅在渲染器预热完成后绑定 resize，避免异常时残留监听。
 function animate(now){
   const dt=Math.min(.1,(now-last)/1000)
   last=now
@@ -406,8 +455,6 @@ function close(){
   reset()
   hint.textContent=''
 }
-$('#shut').onclick=close
-dialog.oncancel=e=>{e.preventDefault();close()}
 stage.onpointerdown=e=>{
   stage.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -445,5 +492,8 @@ const engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
 engine.setPixelRatio(Math.min(2,devicePixelRatio))
 fitCard()
 engine.render(scene,cam)
+window.addEventListener('resize',fitCard)
+return {open:openCard,close}
+}
 })()
 
