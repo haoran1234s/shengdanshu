@@ -1,50 +1,13 @@
-(async()=>{
+;(()=>{
 const mail=$('#mail')
 const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const tools=$('#tools')
-let loading,requestId=0,prepared=0
-function prepare(){
-  return loading??=initialize().catch(error=>{
-    loading=null
-    console.error('贺卡加载失败',error)
-    return null
-  })
-}
-mail.onclick=async()=>{
-  const id=++requestId
+const [,arch,cast,village,express]=images
+mail.onclick=()=>{
   dialog.showModal()
   stage.focus()
-  hint.textContent='正在准备圣诞剧场 · '+prepared+' / 4'
-  const openCard=await prepare()
-  if(!dialog.open||id!==requestId)return
-  if(openCard)openCard()
-  else hint.textContent='加载失败，请关闭后重试'
+  openCard()
 }
-$('#shut').onclick=()=>dialog.close()
-// 优先完成主场景，再在空闲时预取插画。
-function preload(){
-  if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1600})
-  else setTimeout(prepare,350)
-}
-if(document.readyState==='complete')preload()
-else window.addEventListener('load',preload,{once:true})
-async function initialize(){
-async function artwork(src,preview=false){
-  const img=new Image()
-  img.fetchPriority=preview?'high':'low'
-  img.src=src
-  await img.decode()
-  if(preview){
-    prepared++
-    if(dialog.open)hint.textContent='正在准备圣诞剧场 · '+prepared+' / 4'
-  }
-  return img
-}
-prepared=0
-let [arch,cast,village,express]=await Promise.all([
-  artwork('theatre-small.webp',true),artwork('cast-small.webp',true),artwork('village-small.webp',true),artwork('express-small.webp',true)
-])
-const redraw=[]
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h,mask){
   const regions=[
@@ -65,7 +28,7 @@ function print(c,index,x,y,w,h,mask){
 const red='#94132a', gold='#ffd47c', ivory='#fff1d0'
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,.1,100)
 const book=groupAt(scene,0,0,0)
-let engine, progress=0, target=0, last=0, yaw=0, pitch=0
+let progress=0, target=0, last=0, yaw=0, pitch=0
 const ease=(a,b)=>T.MathUtils.smoothstep(progress,a,b)
 function sheet(parent,w,h,x,y,z,paint){
   const paper=document.createElement('canvas')
@@ -96,10 +59,10 @@ function sheet(parent,w,h,x,y,z,paint){
     tex.needsUpdate=true
   }
   renderPaper()
-  redraw.push(renderPaper)
   tex.colorSpace=T.SRGBColorSpace
   tex.anisotropy=4
   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:.35}))
+  m.userData.repaint=renderPaper
   m.position.set(x,y,z)
   parent.add(m)
   return m
@@ -170,7 +133,7 @@ const words=sheet(cover,8,5,0,2.5,-.035,({c,label,foil})=>{
     c.fillText(chars.slice(i*length,(i+1)*length).join(''),400,354+(i-(rows-1)/2)*42,650)
   }
 })
-const renderGreeting=redraw[redraw.length-1]
+const renderGreeting=words.userData.repaint
 words.material.side=T.BackSide
 words.material.alphaTest=.01
 words.material.transparent=true
@@ -428,11 +391,6 @@ function animate(now){
 }
 function openCard(){
   renderGreeting()
-  if(!engine){
-    engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
-    engine.setPixelRatio(Math.min(2,devicePixelRatio))
-  }
-  fitCard()
   reset()
   target=1
   elapsed=0
@@ -482,27 +440,10 @@ $('#plus').onclick=()=>view(cam.zoom+.25)
 $('#minus').onclick=()=>view(cam.zoom-.25)
 $('#reset').onclick=reset
 stage.tabIndex=0
-// 预览与原图沿用同一组纸张和关节，替换纹理不重播动画。
-async function refresh(){
-  for(const draw of redraw){
-    draw()
-    await new Promise(resolve=>requestAnimationFrame(resolve))
-  }
-}
-if(!document.fonts.check('58px Script'))document.fonts.load('58px Script').then(refresh).catch(()=>{})
-if(location.protocol.startsWith('http')){
-  Promise.allSettled(['theatre.webp','cast.webp','village.webp','express.webp'].map(src=>artwork(src))).then(results=>{
-    arch=results[0].value??arch
-    cast=results[1].value??cast
-    village=results[2].value??village
-    express=results[3].value??express
-    sky.material.map.dispose()
-    sky.material.map.image=village
-    sky.material.map.needsUpdate=true
-    refresh()
-  })
-}
-return openCard
-}
+// 在首屏进度条内完成贺卡纹理上传和着色器预热。
+const engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
+engine.setPixelRatio(Math.min(2,devicePixelRatio))
+fitCard()
+engine.render(scene,cam)
 })()
 

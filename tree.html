@@ -5,7 +5,7 @@
 <style>
 /* license */
 @font-face{font-family:Script;src:url(GreatVibes-title.ttf);font-display:swap}
-body{margin:0;overflow:hidden;background:#02142a url(lake-small.webp) center/100% 100% no-repeat;height:100dvh;color:#fff3d3;user-select:none}
+body{margin:0;overflow:hidden;background:#02142a ;height:100dvh;color:#fff3d3;user-select:none}
 canvas{position:fixed;inset:0;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 header,footer{position:fixed;left:4vw;right:4vw;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
@@ -120,40 +120,44 @@ function failed(error){
   $('#retry').hidden=false
 }
 async function startScene(){
-  report(5,'准备雪景')
-  if(!window.THREE){
-    const controller=new AbortController()
-    const timeout=setTimeout(()=>controller.abort(),16000)
-    try{
-      const response=await fetch('three.min.js',{signal:controller.signal})
-      if(!response.ok)throw Error(response.status)
+  report(1,'加载中')
+  const assets=/* assets */[]
+  const total=assets.reduce((sum,item)=>sum+item[1],0)
+  let loaded=0
+  async function loadImage([src,size]){
+    const img=new Image()
+    if(src.startsWith('data:')){
+      img.src=src
+      await img.decode()
+      loaded+=size
+    }else{
+      const response=await fetch(src,{signal:AbortSignal.timeout(90000)})
+      if(!response.ok)throw Error('图片加载失败 '+src)
       const reader=response.body.getReader()
       const parts=[]
-      let size=0
       while(true){
         const {done,value}=await reader.read()
         if(done)break
         parts.push(value)
-        size+=value.length
-        report(5+Math.min(75,Math.floor(75*size/669884)),'加载圣诞树')
+        loaded+=value.length
+        report(Math.min(90,1+Math.floor(89*loaded/total)),'加载中')
       }
-      const url=URL.createObjectURL(new Blob(parts,{type:'text/javascript'}))
+      const url=URL.createObjectURL(new Blob(parts,{type:'image/webp'}))
       try{
-        await new Promise((resolve,reject)=>{
-          const script=document.createElement('script')
-          script.onload=resolve
-          script.onerror=reject
-          script.src=url
-          document.head.append(script)
-        })
+        img.src=url
+        await img.decode()
       }finally{URL.revokeObjectURL(url)}
-    }finally{clearTimeout(timeout)}
+    }
+    report(Math.min(90,1+Math.floor(89*loaded/total)),'加载中')
+    return img
   }
-  report(82,'点亮星光')
+  const images=await Promise.all(assets.map(loadImage))
+  await document.fonts.load('58px Script')
+  report(92,'加载中')
   await new Promise(resolve=>requestAnimationFrame(resolve))
-  initScene()
+  initScene(images)
 }
-function initScene(){
+function initScene(images){
 let audio, music
 function chime(notes, gap=.12){
   if(!audio || !music) return
@@ -197,21 +201,11 @@ const T=THREE, canvas=$('canvas')
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.1,80)
 // 让光点直接与湖面混合，避免透明画布叠加时出现黑边。
-const lake=new T.TextureLoader().setCrossOrigin(null).load(getComputedStyle(document.body).backgroundImage.slice(5,-2))
+const lake=new T.Texture(images[0])
+lake.needsUpdate=true
 lake.colorSpace=T.SRGBColorSpace
 lake.center.set(.5,.5)
 scene.background=lake
-function upgradeLake(){
-  if(!location.protocol.startsWith('http'))return
-  const image=new Image()
-  image.fetchPriority='low'
-  image.src='lake.webp'
-  image.decode().then(()=>{
-    lake.dispose()
-    lake.image=image
-    lake.needsUpdate=true
-  }).catch(()=>console.warn('雪景原图暂不可用，保留预览'))
-}
 camera.position.z=15
 const tree=new T.Group()
 scene.add(tree)
@@ -465,13 +459,14 @@ function frame(now){
     report(100,'圣诞快乐')
     performance.mark('scene-ready')
     $('#boot').hidden=true
-    setTimeout(upgradeLake,1200)
+
   }
   requestAnimationFrame(frame)
 }
-report(94,'布置圣诞树')
-requestAnimationFrame(now=>{try{frame(now)}catch(error){failed(error)}})
+report(95,'加载中')
 /* card-entry */
+report(98,'加载中')
+requestAnimationFrame(now=>{try{frame(now)}catch(error){failed(error)}})
 }
 startScene().catch(failed)
 </script>
