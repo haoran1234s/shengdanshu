@@ -1,8 +1,37 @@
 (async()=>{
 const mail=$('#mail')
-mail.disabled=true
+const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
+const tools=$('#tools')
+let loading,requestId=0
+function prepare(){
+  return loading??=initialize().catch(error=>{
+    loading=null
+    console.error('贺卡加载失败',error)
+    return null
+  })
+}
+mail.onclick=async()=>{
+  const id=++requestId
+  dialog.showModal()
+  stage.focus()
+  hint.textContent='正在准备圣诞剧场…'
+  const openCard=await prepare()
+  if(!dialog.open||id!==requestId)return
+  if(openCard)openCard()
+  else hint.textContent='加载失败，请关闭后重试'
+}
+$('#shut').onclick=()=>dialog.close()
+// 优先完成主场景，再在空闲时预取插画。
+function preload(){
+  if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:1600})
+  else setTimeout(prepare,350)
+}
+if(document.readyState==='complete')preload()
+else window.addEventListener('load',preload,{once:true})
+async function initialize(){
 async function artwork(src){
   const img=new Image()
+  img.fetchPriority=dialog.open?'high':'low'
   img.src=src
   await img.decode()
   return img
@@ -25,11 +54,10 @@ function print(c,index,x,y,w,h,mask){
   c.drawImage(cast,0,0)
   c.restore()
 }
-const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const red='#94132a', gold='#ffd47c', ivory='#fff1d0'
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,.1,100)
 const book=groupAt(scene,0,0,0)
-let engine, progress=0, target=0, last=0, yaw=0, pitch=0, drag=null
+let engine, progress=0, target=0, last=0, yaw=0, pitch=0
 const ease=(a,b)=>T.MathUtils.smoothstep(progress,a,b)
 function sheet(parent,w,h,x,y,z,paint){
   const paper=document.createElement('canvas')
@@ -292,11 +320,29 @@ function celebrate(time){
   })
   confetti.instanceMatrix.needsUpdate=true
 }
+const touches=new Map()
+let panX=0,panY=0
+function view(scale,x=0,y=0,dx=0,dy=0){
+  const next=T.MathUtils.clamp(scale,.75,3)
+  const ratio=next/cam.zoom
+  const limit=(next-1)*.5
+  panX=next<=1?0:T.MathUtils.clamp(x+(panX-x)*ratio+dx,-innerWidth*limit,innerWidth*limit)
+  panY=next<=1?0:T.MathUtils.clamp(y+(panY-y)*ratio+dy,-innerHeight*limit,innerHeight*limit)
+  cam.zoom=next
+  cam.updateProjectionMatrix()
+  $('#reset').textContent=Math.round(next*100)+'%'
+  const tip=next>1?'拖动查看细节 · 点百分比复原':'拖动旋转 · 双指或滚轮缩放'
+  if(progress===1 && hint.textContent!==tip)hint.textContent=tip
+}
+function reset(){
+  yaw=pitch=0
+  view(1)
+}
 function fitCard(){
   if(!engine)return
   cam.aspect=innerWidth/innerHeight
   cam.position.z=Math.max(21,17.3/cam.aspect+4.3)
-  cam.updateProjectionMatrix()
+  view(cam.zoom)
   engine.setSize(innerWidth,innerHeight)
 }
 window.addEventListener('resize',fitCard)
@@ -310,11 +356,15 @@ function animate(now){
   for(const [cue,notes] of cues){
     if(previous<cue && progress>=cue)chime(notes,.095)
   }
-  if(previous<1 && progress===1)hint.textContent='拖动欣赏立体贺卡'
+  if(previous<1 && progress===1){
+    tools.hidden=false
+    view(cam.zoom)
+  }
   ink.value=1.82*ease(finale,1)
   celebrate(elapsed-duration*finale)
   const w=cam.position.z*Math.tan(cam.fov*Math.PI/360)
-  book.position.set((1-enter)*w*cam.aspect*.82,(enter-1)*w*.79+open*1.46,0)
+  const units=2*w/(innerHeight*cam.zoom)
+  book.position.set((1-enter)*w*cam.aspect*.82+panX*units,(enter-1)*w*.79+open*1.46-panY*units,0)
   book.rotation.set(.31*(1-open)+(.2+pitch)*open,-.14*(1-open)+yaw*open+.08*Math.sin(now*.001), (enter-1)*.32+.08*(1-open))
   book.scale.setScalar(.1+.9*enter+.1*enter*(1-open))
   cover.rotation.x=open*1.92
@@ -348,16 +398,13 @@ function animate(now){
   }
   requestAnimationFrame(animate)
 }
-mail.disabled=false
-mail.onclick=()=>{
+function openCard(){
   if(!engine){
     engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
     engine.setPixelRatio(Math.min(2,devicePixelRatio))
   }
   fitCard()
-  dialog.showModal()
-  stage.focus()
-  yaw=pitch=0
+  reset()
   target=1
   elapsed=0
   last=performance.now()
@@ -367,23 +414,46 @@ mail.onclick=()=>{
 }
 function close(){
   target=0
-  drag=null
+  touches.clear()
+  tools.hidden=true
+  reset()
   hint.textContent=''
 }
 $('#shut').onclick=close
 dialog.oncancel=e=>{e.preventDefault();close()}
 stage.onpointerdown=e=>{
   stage.setPointerCapture(e.pointerId)
-  drag={x:e.clientX,y:e.clientY}
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
 }
 stage.onpointermove=e=>{
-  if(!drag||target!==1)return
-  yaw=T.MathUtils.clamp(yaw+(e.clientX-drag.x)*.005,-.42,.42)
-  pitch=T.MathUtils.clamp(pitch+(e.clientY-drag.y)*.004,-.1,.13)
-  drag={x:e.clientX,y:e.clientY}
+  const point=touches.get(e.pointerId)
+  if(!point||!target)return
+  const dx=e.clientX-point.x,dy=e.clientY-point.y
+  if(touches.size===2 && progress===1){
+    const other=Array.from(touches.values()).find(p=>p!==point)
+    const distance=Math.max(1,Math.hypot(point.x-other.x,point.y-other.y))
+    const ratio=Math.hypot(e.clientX-other.x,e.clientY-other.y)/distance
+    view(cam.zoom*ratio,(point.x+other.x-innerWidth)/2,(point.y+other.y-innerHeight)/2,dx/2,dy/2)
+  }else if(touches.size===1){
+    if(cam.zoom>1)view(cam.zoom,0,0,dx,dy)
+    else{
+      yaw=T.MathUtils.clamp(yaw+dx*.005,-.42,.42)
+      pitch=T.MathUtils.clamp(pitch+dy*.004,-.1,.13)
+    }
+  }
+  point.x=e.clientX
+  point.y=e.clientY
 }
-stage.onpointerup=()=>{drag=null}
-stage.onpointercancel=()=>drag=null
+stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>touches.delete(e.pointerId)
+stage.onwheel=e=>{
+  e.preventDefault()
+  if(progress===1)view(cam.zoom*Math.exp(-e.deltaY*.0015),e.clientX-innerWidth/2,e.clientY-innerHeight/2)
+}
+$('#plus').onclick=()=>view(cam.zoom+.25)
+$('#minus').onclick=()=>view(cam.zoom-.25)
+$('#reset').onclick=reset
 stage.tabIndex=0
+return openCard
+}
 })()
 

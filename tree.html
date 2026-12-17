@@ -32,8 +32,12 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 @keyframes bob{50%{transform:translateY(-6px) rotate(5deg)}}
 #card{margin:0;border:0;padding:0;max-width:none;max-height:none;width:100%;height:100%;background:transparent;color:inherit;overflow:hidden}
 #card::backdrop{background:#000b20a8;backdrop-filter:blur(10px)}
-#card button{position:absolute;right:4vw;top:4vh;font-size:26px}
-#hint{position:absolute;bottom:5%;width:100%;text-align:center;font:14px system-ui;letter-spacing:3px;pointer-events:none}
+#shut{position:absolute;right:4vw;top:4vh;font-size:26px}
+#tools{position:absolute;top:4vh;left:4vw;display:flex;gap:6px}
+#tools button{height:44px;width:44px;font:22px system-ui;touch-action:manipulation;background:#00172cc9}
+#tools #reset{width:72px;border-radius:24px;font:14px system-ui}
+#tools[hidden]{display:none}
+#hint{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;text-align:center;font:13px system-ui;letter-spacing:1px;pointer-events:none;text-shadow:0 1px 4px #001}
 @media(max-width:720px){#mail{bottom:7.8%;font-size:12px;gap:4px}#mail svg{width:48px;height:36px}footer{bottom:2%}}
 </style></head><body>
 <canvas aria-label="可拖动旋转的三维圣诞树"></canvas>
@@ -49,7 +53,9 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 <circle cx="40" cy="31" r="11" fill="#a60d21" stroke="#df924b"/>
 <use href="#flake" transform="translate(32 23) scale(.5) rotate(45 16 16)"/>
 <use href="#flake" transform="translate(32 23) scale(.5) rotate(-45 16 16)"/></svg>有一封圣诞来信</button>
-<dialog id="card" aria-label="北极来信 · 圣诞剧场"><canvas id="stage" aria-label="可拖动的立体圣诞贺卡"></canvas><button id="shut" aria-label="收起贺卡">×</button><div id="hint" aria-live="polite"></div></dialog>
+<dialog id="card" aria-label="北极来信 · 圣诞剧场"><canvas id="stage" aria-label="可拖动缩放的立体圣诞贺卡"></canvas><button id="shut" aria-label="收起贺卡">×</button>
+<div id="tools" hidden><button id="minus" aria-label="缩小">−</button><button id="reset" aria-label="恢复原始大小和角度">100%</button><button id="plus" aria-label="放大">+</button></div>
+<div id="hint" aria-live="polite"></div></dialog>
 <script src="three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s)
@@ -314,7 +320,12 @@ canvas.onwheel=e=>{
   zoom=T.MathUtils.clamp(zoom-e.deltaY*.0006,.76,1.55)
   fit()
 }
+const cardDialog=$('#card')
 function frame(now){
+  if(cardDialog.open){
+    cardDialog.addEventListener('close',()=>requestAnimationFrame(frame),{once:true})
+    return
+  }
   const dt=Math.min(.06,(now-last)/1000),t=now*.001
   last=now
   if(!drag){
