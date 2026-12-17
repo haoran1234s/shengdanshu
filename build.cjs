@@ -5,10 +5,14 @@ const offline=process.argv.includes('--offline')
 let page = source.replace('<script src="three.min.js"></script>', () => '<script>/*'+read('THREE-LICENSE.txt')+'*/\n'+read('three.min.js')+'</script>')
 page = page.replace('/* card-entry */', () => ';\n'+read('qrcode.js')+'\n;'+read('share.js')+'\n;'+read('card.js'))
 const assets=['lake','theatre','cast','village','express'].map(name=>{
-  const file=name+'.webp'
+  const file=name+'-q90.webp'
   const data=fs.readFileSync(file)
   return [offline?'data:image/webp;base64,'+data.toString('base64'):file,data.length]
 })
+if(!offline){
+  const links=assets.map(([file])=>`<link rel="preload" as="fetch" crossorigin href="${file}">`).join('\n')
+  page=page.replace('<title>',links+'\n<title>')
+}
 page=page.replace('/* assets */[]',()=>JSON.stringify(assets))
 page=page.replace('GreatVibes-title.ttf','data:font/ttf;base64,'+fs.readFileSync('GreatVibes-title.ttf').toString('base64'))
 // 上一版保留在首页，第二版独立发布。

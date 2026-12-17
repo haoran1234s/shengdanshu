@@ -1,5 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preload" as="fetch" crossorigin href="lake-q90.webp">
+<link rel="preload" as="fetch" crossorigin href="theatre-q90.webp">
+<link rel="preload" as="fetch" crossorigin href="cast-q90.webp">
+<link rel="preload" as="fetch" crossorigin href="village-q90.webp">
+<link rel="preload" as="fetch" crossorigin href="express-q90.webp">
 <title>极光圣诞夜 · Merry Christmas</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='28'%3E🎄%3C/text%3E%3C/svg%3E">
 <style>
@@ -242,7 +247,7 @@ function failed(error){
 }
 async function startScene(){
   report(1,'加载中')
-  const assets=[["lake.webp",1577240],["theatre.webp",1420418],["cast.webp",1895156],["village.webp",2853350],["express.webp",1145368]]
+  const assets=[["lake-q90.webp",235258],["theatre-q90.webp",431476],["cast-q90.webp",672008],["village-q90.webp",746812],["express-q90.webp",415764]]
   const total=assets.reduce((sum,item)=>sum+item[1],0)
   let loaded=0
   async function loadImage([src,size]){
