@@ -7,7 +7,7 @@ async function artwork(src){
   await img.decode()
   return img
 }
-const [arch,cast,village]=await Promise.all([artwork('theatre.png'),artwork('cast.png'),artwork('village.png'),document.fonts.load('58px Script')])
+const [arch,cast,village,express]=await Promise.all([artwork('theatre.png'),artwork('cast.png'),artwork('village.png'),artwork('express.png'),document.fonts.load('58px Script')])
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h){
   const regions=[
@@ -173,7 +173,13 @@ for(const sign of [-1,1]){
 const frame=fold(1.28,5.45,({c})=>c.drawImage(arch,0,0,800,545))
 const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264),1.42,-1.88)
 const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218),2.04,1.89)
-for(const mesh of [santa,deer,evergreen]){
+const lamps=[-3.05,3.05].map(x=>fold(1.48,2.85,({c})=>{
+  c.drawImage(express,0,0,296,1024,0,0,82,285)
+},.82,x))
+const train=fold(2.06,.79,({c})=>{
+  c.drawImage(express,366,280,1150,510,0,0,180,79)
+},1.8,-.12)
+for(const mesh of [santa,deer,evergreen,...lamps,train]){
   mesh.material.alphaTest=.79
   const shade=mesh.clone()
   shade.material=mesh.material.clone()
@@ -195,7 +201,16 @@ const snowfield=new T.BufferGeometry()
 snowfield.setAttribute('position',new T.BufferAttribute(flakes,3))
 pop.add(new T.Points(snowfield,new T.PointsMaterial({color:0xfff6d5,size:.032})))
 scene.add(new T.AmbientLight(0xffffff,2))
-const layers=[[evergreen,.43,.585],[santa,.555,.70],[deer,.67,.815]]
+const duration=5.4
+const finale=.825
+const batches=[
+  {start:.355,end:.475,items:lamps,notes:[72,76]},
+  {start:.465,end:.605,items:[evergreen],notes:[79]},
+  {start:.59,end:.73,items:[santa,deer],notes:[81,83]},
+  {start:.72,end:.845,items:[train],notes:[84,88]}
+]
+const layers=batches.flatMap(({start,end,items})=>items.map((mesh,i)=>[mesh,start+i*.014,end+i*.014]))
+const cues=[[.16,[67,72]],...batches.map(b=>[b.start,b.notes]),[finale,[84,88,91,96]]]
 const foilColors=[0xffcf54,0xffe9ab,0xe02a43,0x40cba5,0xffaa33]
 const pieces=Array.from({length:220},(_,i)=>({
   side:i%2?1:-1,delay:rand()*.22,vx:rand()*9-5,vy:7+rand()*7,
@@ -259,14 +274,14 @@ function animate(now){
   last=now
   const previous=progress
   if(target)elapsed+=dt
-  progress=target ? Math.min(1,elapsed/4.8) : Math.max(0,progress-dt*.85)
+  progress=target ? Math.min(1,elapsed/duration) : Math.max(0,progress-dt*.85)
   const enter=ease(0,.11),open=ease(.15,.355),reveal=ease(.34,.5)
-  for(const [cue,notes] of [[.16,[67,72]],[.43,[76]],[.555,[79]],[.67,[83]],[.79,[84,88,91,96]]]){
+  for(const [cue,notes] of cues){
     if(previous<cue && progress>=cue)chime(notes,.095)
   }
   if(previous<1 && progress===1)hint.textContent='拖动欣赏立体贺卡'
-  ink.value=1.82*ease(.775,1)
-  celebrate(elapsed-3.78)
+  ink.value=1.82*ease(finale,1)
+  celebrate(elapsed-duration*finale)
   const w=cam.position.z*Math.tan(cam.fov*Math.PI/360)
   book.position.set((1-enter)*w*cam.aspect*.82,(enter-1)*w*.79+open*1.46,0)
   book.rotation.set(.31*(1-open)+(.2+pitch)*open,-.14*(1-open)+yaw*open+.08*Math.sin(now*.001), (enter-1)*.32+.08*(1-open))
