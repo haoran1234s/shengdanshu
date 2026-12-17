@@ -292,26 +292,100 @@ for(const side of [-1,1]){
     legs.push({thigh,shin,front,side})
   }
 }
-// 骑手的红帽、白胡须、靴子与礼物袋
-oval(0x9c1222,-.84,.74,0,.47,.53,.39,-.41)
-oval(silk,-1.01,1.21,0,.23,.08,.23,.25)
-oval(ruby,-.23,.74,0,.486,.59,.42)
-oval(snow,-.23,.39,0,.51,.12,.44)
-oval(boot,-.22,.62,0,.5,.095,.44)
-oval(ruby,-.13,.24,.42,.18,.4,.18,.33)
-oval(boot,0,-.08,.43,.24,.13,.17)
-oval(snow,-.16,1.39,0,.5,.46,.43)
-oval(0xffb982,-.02,1.48,.23,.365,.325,.29)
-oval(snow,.055,1.22,.33,.38,.35,.256)
-oval(boot,.08,1.56,.51,.044,.058,.028)
-oval(0xff9164,.24,1.45,.486,.115,.092,.091)
-oval(ruby,-.33,1.92,0,.4,.48,.39,.72)
-oval(ruby,-.72,2.03,0,.39,.17,.16,.33)
-oval(snow,-1.04,1.88,0,.157,.157,.157)
-oval(snow,-.16,1.739,0,.536,.135,.456,-.08)
-oval(ruby,.16,.82,.39,.39,.15,.155,-.39)
-oval(snow,.44,.7,.4,.1,.16,.16,-.39)
-oval(0x005048,.56,.68,.4,.14,.14,.14)
+function groupAt(parent,x,y,z){
+  const group=new T.Group()
+  group.position.set(x,y,z)
+  parent.add(group)
+  return group
+}
+function cord(parent,color,radius,coords){
+  const curve=new T.CatmullRomCurve3(coords.map(v=>new T.Vector3(...v)))
+  return part(parent,new T.TubeGeometry(curve,20,radius,7),color,0,0,0,1,1,1)
+}
+const velvet=0xa30520, fir=0x005245, fur=0xfff8ea
+const rider=groupAt(flight,-.25,.37,0)
+const suit=(...args)=>part(rider,sphere,...args)
+suit(velvet,-.67,.42,-.12,.48,.55,.4,-.41)
+suit(silk,-.86,.88,-.12,.2,.06,.21,.25)
+suit(velvet,-.92,.99,-.12,.25,.13,.22,.35)
+suit(ruby,0,.46,0,.51,.57,.455)
+suit(fur,0,.09,0,.51,.115,.46)
+suit(boot,0,.29,0,.52,.102,.47)
+part(rider,cube,silk,.23,.29,.428,.2,.16,.065).rotation.y=.46
+part(rider,cube,boot,.25,.29,.46,.107,.074,.045).rotation.y=.46
+for(const side of [-1,1]){
+  suit(velvet,.14,-.08,side*.42,.19,.31,.17,.56)
+  suit(boot,.23,-.3,side*.45,.145,.23,.145,.1)
+  suit(boot,.32,-.46,side*.46,.23,.117,.161,.08)
+  suit(fur,.22,-.17,side*.45,.167,.063,.16)
+  const z=side*.34
+  cord(flight,0x562020,.025,[[.47,.76,z],[.84,.5,z*1.35],[1.26,.56,z],[1.48,.76,z*.8]])
+  cord(flight,ruby,.032,[[1.48,.76,z*.8],[1.13,.81,z*1.1],[.86,1.12,z]])
+  oval(silk,1.47,.76,z*.83,.067,.067,.04)
+  oval(0xf49a70,.76,1.14,side*.295,.174,.055,.043,-.45)
+  oval(0xffe1a1,1.25,1.148,side*.314,.096,.023,.025,.22)
+}
+for(let i=0;i<5;i++){
+  const a=i*.52
+  oval(silk,.86+.32*Math.cos(a),.49+.185*Math.cos(a),.349*Math.sin(a),.063,.071,.063)
+}
+suit(ruby,.42,.53,-.14,.44,.17,.19,-.39)
+suit(fur,.71,.41,-.04,.093,.19,.19,-.39)
+suit(fir,.81,.36,.01,.15,.14,.16)
+const wave=groupAt(rider,-.36,.57,.37)
+part(wave,sphere,ruby,-.17,.13,0,.31,.17,.18,-.62)
+const wrist=groupAt(wave,-.35,.27,0)
+part(wrist,sphere,ruby,0,.13,0,.146,.239,.155)
+part(wrist,sphere,fur,0,.3,0,.174,.078,.172)
+part(wrist,sphere,fir,0,.48,0,.143,.175,.124)
+part(wrist,sphere,fir,.111,.444,.016,.079,.102,.07,-.46)
+part(wrist,sphere,silk,0,.49,.122,.044,.044,.014)
+// 头部有独立朝向，眼镜、眉毛与胡须随转头一起运动。
+const head=groupAt(rider,.015,1.19,.07)
+const face=(...args)=>part(head,sphere,...args)
+face(snow,0,.005,-.093,.48,.46,.443)
+face(0xffb07e,0,0,.074,.411,.438,.39)
+face(0x661220,0,-.179,.466,.093,.067,.039)
+for(const side of [-1,1]){
+  face(0xff996d,side*.392,.005,.075,.082,.11,.06)
+  face(0xff8562,side*.236,-.066,.368,.108,.067,.05)
+  face(boot,side*.143,.056,.449,.043,.059,.031)
+  face(0xffffff,side*.13,.077,.479,.014,.018,.009)
+  face(fur,side*.161,.153,.427,.115,.036,.049,-side*.23)
+  part(head,new T.TorusGeometry(.115,.012,6,24),silk,side*.155,.029,.487,1,.86,1)
+  for(let i=0;i<5;i++){
+    const u=i/4
+    face(i%2?fur:snow,side*(.355-.285*u),-.123-.345*u,.24+.085*u,.139,.186,.152,-side*.32)
+  }
+  face(fur,side*.134,-.119,.487,.166,.074,.081,-side*.24)
+}
+face(silk,0,.038,.489,.052,.012,.014)
+face(0xff8050,0,-.023,.506,.091,.074,.083)
+face(snow,0,-.338,.337,.244,.225,.124)
+face(fur,0,-.252,.418,.122,.073,.074)
+face(ruby,0,.353,-.033,.493,.349,.462)
+for(let i=0;i<22;i++){
+  const a=i*tau/22
+  face(fur,.435*Math.cos(a),.249+.018*Math.cos(a),.428*Math.sin(a),.113,.102,.108)
+}
+const cap=groupAt(head,-.12,.51,-.07)
+for(let i=0;i<14;i++){
+  const u=i/13,r=.28-.23*u
+  part(cap,sphere,ruby,-.76*u,.17*Math.sin(u*3.35)-.12*u,-.23*u,r,r,r)
+}
+part(cap,sphere,fur,-.79,-.197,-.23,.145,.145,.145)
+// 将同一关节上的固定部件批量绘制，减少移动端绘制调用。
+for(const parent of [flight,rider,head,cap,wrist]){
+  const pieces=parent.children.filter(m=>m.geometry===sphere)
+  const batch=new T.InstancedMesh(sphere,new T.MeshPhongMaterial({shininess:24,specular:0x281a11}),pieces.length)
+  pieces.forEach((m,i)=>{
+    m.updateMatrix()
+    batch.setMatrixAt(i,m.matrix)
+    batch.setColorAt(i,m.material.color)
+    parent.remove(m)
+  })
+  parent.add(batch)
+}
 const dust=new Float32Array(360)
 const sparkGeo=new T.BufferGeometry()
 sparkGeo.setAttribute('position',new T.BufferAttribute(dust,3))
@@ -320,18 +394,24 @@ function fly(t){
   const portrait=innerWidth<=innerHeight
   const phase=(t/18+.31)%1
   const x=phase*1.4-.2
-  const y=portrait?.218+.008*Math.sin(x*9):.164+.038*Math.sin(x*10)
+  const y=portrait?.222+.004*Math.sin(x*9):.16+.02*Math.sin(x*10)
   const z=-1.6+Math.cos(phase*tau)*1.3
   const height=2*(camera.position.z-z)*Math.tan(camera.fov*Math.PI/360)/camera.zoom
-  const size=height*(portrait?.023:.044)
+  const size=height*(portrait?.026:.061)
   flight.scale.setScalar(size)
   flight.position.set((x-(portrait?.5:.63))*height*camera.aspect,((portrait?.535:.47)-y)*height-.48*size+.06*Math.sin(t*5),z)
-  flight.rotation.y=-.32+.18*Math.sin(phase*tau)
+  flight.rotation.y=-.28+.13*Math.sin(phase*tau)
+  rider.position.y=.39+.035*Math.sin(t*5-.8)
+  head.rotation.y=.69+.24*Math.sin(t*1.5)
+  head.rotation.z=.055*Math.sin(t*3)
+  wrist.rotation.z=.46+.46*Math.sin(t*6)
+  cap.rotation.z=.13*Math.sin(t*5-1)
+  nose.scale.setScalar(.98+.19*Math.sin(t*4))
   flight.rotation.z=.09+.065*Math.sin(t*5)
   for(const {thigh,shin,side,front} of legs){
     const stride=t*5+side*.65+front*1.6
-    thigh.rotation.z=front*.64+.58*Math.sin(stride)
-    shin.rotation.z=-front*(.51+.54*Math.cos(stride))
+    thigh.rotation.z=front*.72+.63*Math.sin(stride)
+    shin.rotation.z=-front*(.64+.59*Math.cos(stride-.28))
   }
   for(let i=0;i<dust.length;i+=3){
     const u=(i*.618+t*.59)%1
