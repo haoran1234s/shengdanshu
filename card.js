@@ -9,7 +9,7 @@ async function artwork(src){
 }
 const [arch,cast,village,express]=await Promise.all([artwork('theatre.png'),artwork('cast.png'),artwork('village.png'),artwork('express.png'),document.fonts.load('58px Script')])
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
-function print(c,index,x,y,w,h){
+function print(c,index,x,y,w,h,mask){
   const regions=[
     [0,20,506,1000,'M0 0H500L509 519L438 687V1024H0Z'],
     [440,0,556,1000,'M511 0H995V1024H444V704L510 511Z'],
@@ -21,6 +21,7 @@ function print(c,index,x,y,w,h){
   c.scale(w/width,h/height)
   c.translate(-left,-top)
   c.clip(new Path2D(outline))
+  if(mask)c.clip(new Path2D(mask),'evenodd')
   c.drawImage(cast,0,0)
   c.restore()
 }
@@ -171,8 +172,12 @@ for(const sign of [-1,1]){
   }
 }
 const frame=fold(1.28,5.45,({c})=>c.drawImage(arch,0,0,800,545))
-const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264),1.42,-1.88)
-const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218),2.04,1.89)
+// 沿袖口与围巾留出搭接边，纸偶转动时不露出底图。
+const glove='M0 20H168V118L133 151Q99 218 23 200L0 178Z'
+const head='M990 286H1290V453L1202 462L1156 504L1120 528Q1066 577 990 566Z'
+const outside='M0 0H1536V1024H0Z'
+const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264,outside+'M0 20H168V118L132 150Q92 185 0 162Z'),1.42,-1.88)
+const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218,outside+'M990 286H1290V453L1202 462L1156 504L1120 515L990 530Z'),2.04,1.89)
 const lamps=[-3.05,3.05].map(x=>fold(1.48,2.85,({c})=>{
   c.drawImage(express,0,0,296,1024,0,0,82,285)
 },.82,x))
@@ -190,6 +195,33 @@ for(const mesh of [santa,deer,evergreen,...lamps,train]){
   shade.position.z=-.056
   shade.position.x+=.045
   mesh.parent.add(shade)
+}
+function hinge(body,index,x,y,mask){
+  const {width,height}=body.geometry.parameters
+  const joint=groupAt(body,x,y,.012)
+  const piece=sheet(joint,width,height,-x,-y,0,({c})=>print(c,index,0,0,width*100,height*100,mask))
+  piece.material.alphaTest=body.material.alphaTest
+  return joint
+}
+const wrist=hinge(santa,0,-.49,.92,glove)
+const neck=hinge(deer,2,-.63,.19,head)
+const nose=glow.clone()
+nose.material=glow.material.clone()
+nose.material.color.set(0xff3317)
+nose.position.set(-.29,.245,.035)
+neck.add(nose)
+function greet(seconds){
+  const t=Math.max(0,seconds)
+  const amount=T.MathUtils.smoothstep(t,0,.45)*ease(.83,1)
+  // 两个纸偶各自变速，避免长时间同步摆动。
+  const wave=t*4.35+.52*Math.sin(t*1.62)
+  const reach=.23+.09*Math.cos(t*1.29)
+  wrist.rotation.z=amount*(.22-reach*Math.cos(wave))
+  wrist.rotation.y=amount*.11*Math.sin(wave)
+  const nod=t*2.17+.38*Math.sin(t*1.17)
+  neck.rotation.z=amount*(.045-.125*Math.cos(nod)+.035*Math.sin(t*3.71))
+  nose.material.opacity=amount*(.36-.18*Math.cos(nod-.5))
+  nose.scale.setScalar(.43+.23*nose.material.opacity)
 }
 const flakes=new Float32Array(540)
 for(let i=0;i<flakes.length;i+=3){
@@ -304,8 +336,7 @@ function animate(now){
   }
   northernLights.position.y=3.56+.08*Math.sin(now*.001)
   northernLights.material.opacity=.65+.34*Math.sin(now*.0016)
-  santa.parent.rotation.z=.032*Math.sin(now*.004)
-  deer.parent.rotation.z=.024*Math.cos(now*.003)
+  greet(elapsed-duration)
   evergreen.material.color.setScalar(.93+.07*Math.sin(now*.003))
   for(let i=1;i<flakes.length;i+=3)flakes[i]=(flakes[i]+4.2-dt*(.29+i%7*.06))%4.2
   snowfield.attributes.position.needsUpdate=true
