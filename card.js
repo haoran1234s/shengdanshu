@@ -261,12 +261,11 @@ const snowfield=new T.BufferGeometry()
 snowfield.setAttribute('position',new T.BufferAttribute(flakes,3))
 pop.add(new T.Points(snowfield,new T.PointsMaterial({color:0xfff6d5,size:.032})))
 scene.add(new T.AmbientLight(0xffffff,2))
-const duration=4.8
+const duration=4.2
 const finale=.825
 const batches=[
-  {start:.40,end:.55,items:[...lamps,evergreen],notes:[72,76,79]},
-  {start:.56,end:.70,items:[santa,deer],notes:[81,83]},
-  {start:.71,end:.845,items:[train],notes:[84,88]}
+  {start:.40,end:.60,items:[...lamps,evergreen],notes:[72,76,79]},
+  {start:.63,end:.825,items:[santa,deer,train],notes:[81,83,84]}
 ]
 const layers=batches.flatMap(({start,end,items})=>items.map(mesh=>[mesh,start,end]))
 const cues=[[.16,[67,72]],...batches.map(b=>[b.start,b.notes]),[finale,[84,88,91,96]]]
