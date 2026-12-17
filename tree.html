@@ -47,6 +47,27 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 #boot progress::-webkit-progress-bar{background:transparent}
 #boot progress::-webkit-progress-value{background:linear-gradient(90deg,#be8138,#ffe5a1)}
 #retry{margin:16px auto;width:auto;padding:0 18px;border-radius:30px}
+#write{position:fixed;left:4vw;bottom:6vh;border-radius:24px;width:auto;padding:0 18px;display:flex;gap:8px;font:15px serif;letter-spacing:2px;background:#021831ad}
+#writer{box-sizing:border-box;width:min(414px,94vw);max-height:92dvh;background:linear-gradient(132deg,#fff9e9,#f9e9c8);border:6px double #bb9044;color:#701929;padding:24px;border-radius:14px;text-align:center;box-shadow:0 16px 90px #0008;font:15px system-ui}
+#writer::backdrop{background:#01162acd;backdrop-filter:blur(7px)}
+#writer [hidden]{display:none}
+#writer h2{font:600 25px SimSun,serif;letter-spacing:3px;margin:10px 0 20px}
+#writer label{display:block;text-align:left;line-height:2}
+#writer input,#writer textarea{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #be9964;border-radius:7px;background:#fffcf5;color:#4c1a20;font:16px/1.5 system-ui;margin-bottom:10px;resize:none;user-select:text}
+#writer button{border-radius:30px;width:auto;color:inherit;background:transparent;border:1px solid #af7d4b;font:15px system-ui;padding:0 15px;height:44px}
+#writer button.main{background:#8a1423;color:#fff5da}
+#writer button:hover{box-shadow:0 2px 9px #89512a44}
+#writer #dismiss{position:absolute;right:5px;top:5px;border:none;font-size:23px}
+#writer small{display:block;color:#80552b;margin:10px 0;font-size:12px}
+#writer .row{display:flex;justify-content:center;gap:10px}
+#writer .row>*{flex:1;min-width:0}
+#writer #qr{width:min(232px,62vw);height:auto;user-select:auto}
+#writer #link{font-size:13px}
+#feedback{display:block;min-height:20px;font-size:13px;margin-top:8px}
+#count{float:right;font-size:12px}
+#caption{display:none}
+@media(max-aspect-ratio:3/4){#caption:not(:empty){display:block;position:absolute;top:74%;left:6%;width:88%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;font:16px/1.5 serif;pointer-events:none;text-shadow:0 2px 4px #001}}
+@media(max-width:720px){#write{bottom:8.5%;font-size:13px;padding:0 12px}#writer{padding:17px}}
 </style></head><body>
 <div id="boot"><b>❄</b><progress id="meter" max="100" value="0" aria-label="圣诞树加载进度"></progress><div id="statusText" role="status">准备雪景 · 0%</div><button id="retry" hidden onclick="location.reload()">重新加载</button></div>
 <canvas aria-label="可拖动旋转的三维圣诞树"></canvas>
@@ -61,10 +82,31 @@ header{top:2vh}.brand{font-size:10px}.brand svg{width:23px}button{width:36px;hei
 <path d="M2 3L40 34L78 3" fill="#fff4db" stroke="#ce9654"/>
 <circle cx="40" cy="31" r="11" fill="#a60d21" stroke="#df924b"/>
 <use href="#flake" transform="translate(32 23) scale(.5) rotate(45 16 16)"/>
-<use href="#flake" transform="translate(32 23) scale(.5) rotate(-45 16 16)"/></svg>有一封圣诞来信</button>
+<use href="#flake" transform="translate(32 23) scale(.5) rotate(-45 16 16)"/></svg><span id="mailText">有一封圣诞来信</span></button>
+<button id="write" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 20l1-5L18 2l4 4-13 13zM15 5l4 4M12 21h10"/></svg>写贺卡</button>
+<dialog id="writer" aria-labelledby="heading">
+  <button id="dismiss" aria-label="关闭编辑器">×</button>
+  <small>✦　N O Ë L　·　12.25　✦</small>
+  <h2 id="heading">写一张圣诞贺卡</h2>
+  <form id="compose">
+    <div class="row"><label>送给<input id="recipient" maxlength="10" placeholder="名字（选填）"></label>
+    <label>署名<input id="sender" maxlength="10" placeholder="你（选填）"></label></div>
+    <label><span id="count"></span>想说的话<textarea id="message" rows="3" maxlength="48" placeholder="上次说的那顿火锅，这周去吃吗？" required></textarea></label>
+    <small>拿到链接或二维码的人都能读到祝福，请勿填写隐私信息。</small>
+    <div class="row"><button id="preview" type="button">预览动画</button><button class="main">生成分享卡</button></div>
+  </form>
+  <div id="delivery" hidden>
+    <img id="qr" alt="扫码打开这张圣诞贺卡">
+    <small>扫码看贺卡，或把下面的链接发给对方</small>
+    <input id="link" aria-label="专属链接" readonly>
+    <div class="row"><button id="copy" class="main">复制链接</button><button id="saveQr">保存二维码</button></div>
+    <output id="feedback" role="status"></output>
+    <div class="row"><button id="revise">继续编辑</button><button id="nativeShare" hidden>系统分享</button></div>
+  </div>
+</dialog>
 <dialog id="card" aria-label="北极来信 · 圣诞剧场"><canvas id="stage" aria-label="可拖动缩放的立体圣诞贺卡"></canvas><button id="shut" aria-label="收起贺卡">×</button>
 <div id="tools" hidden><button id="minus" aria-label="缩小">−</button><button id="reset" aria-label="恢复原始大小和角度">100%</button><button id="plus" aria-label="放大">+</button></div>
-<div id="hint" aria-live="polite"></div></dialog>
+<div id="caption"></div><div id="hint" aria-live="polite"></div></dialog>
 <script src="three.min.js"></script>
 <script>
 const $=s=>document.querySelector(s)

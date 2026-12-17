@@ -155,9 +155,22 @@ const inside=sheet(cover,8,5,0,2.5,-.025,({c,box,label,gradient,foil})=>{
 })
 const words=sheet(cover,8,5,0,2.5,-.035,({c,label,foil})=>{
   c.translate(0,500);c.scale(1,-1)
-  label('Merry Christmas',400,292,'89px Script',foil)
-  label('愿每个冬夜，都有一盏灯为你而亮。',400,375,'38px SimSun,serif',ivory)
+  const [to,text,from]=draft??received??['','圣诞快乐，今天记得吃点好吃的！','']
+  label('Merry Christmas',400,270,'75px Script',foil)
+  c.font='27px SimSun,serif'
+  c.fillStyle=ivory
+  if(to){c.textAlign='left';c.fillText('致 '+to,72,225,171)}
+  if(from){c.textAlign='right';c.fillText('— '+from,728,442,175)}
+  const chars=Array.from(text.replace(/\s+/g,' '))
+  const rows=Math.ceil(chars.length/16)
+  const length=Math.ceil(chars.length/rows)
+  c.textAlign='center'
+  c.font=(rows===3?34:38)+'px SimSun,serif'
+  for(let i=0;i<rows;i++){
+    c.fillText(chars.slice(i*length,(i+1)*length).join(''),400,354+(i-(rows-1)/2)*42,650)
+  }
 })
+const renderGreeting=redraw[redraw.length-1]
 words.material.side=T.BackSide
 words.material.alphaTest=.01
 words.material.transparent=true
@@ -343,6 +356,9 @@ function view(scale,x=0,y=0,dx=0,dy=0){
   cam.zoom=next
   cam.updateProjectionMatrix()
   $('#reset').textContent=Math.round(next*100)+'%'
+  const greeting=draft??received
+  $('#caption').textContent=next<=1 && progress===1 && greeting
+    ? [greeting[1],greeting[2]?'— '+greeting[2]:''].filter(Boolean).join('\n') : ''
   const tip=next>1?'拖动查看细节 · 点百分比复原':'拖动旋转 · 双指或滚轮缩放'
   if(progress===1 && hint.textContent!==tip)hint.textContent=tip
 }
@@ -411,6 +427,7 @@ function animate(now){
   requestAnimationFrame(animate)
 }
 function openCard(){
+  renderGreeting()
   if(!engine){
     engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
     engine.setPixelRatio(Math.min(2,devicePixelRatio))

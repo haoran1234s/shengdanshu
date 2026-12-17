@@ -3,7 +3,7 @@ const read = file => fs.readFileSync(file, 'utf8')
 const source = read('tree.html')
 const offline=process.argv.includes('--offline')
 let page = source.replace('<script src="three.min.js"></script>', () => offline?'<script>/*'+read('THREE-LICENSE.txt')+'*/\n'+read('three.min.js')+'</script>':'')
-page = page.replace('/* card-entry */', () => ';\n'+read('card.js'))
+page = page.replace('/* card-entry */', () => ';\n'+read('qrcode.js')+'\n;'+read('share.js')+'\n;'+read('card.js'))
 page = page.replace('669884',String(fs.statSync('three.min.js').size))
 if(!offline)page=page.replace('<title>','<link rel="preload" as="fetch" href="three.min.js" crossorigin><title>')
 for (const file of ['lake.webp', 'GreatVibes-title.ttf','theatre.webp','cast.webp','village.webp','express.webp']) {
