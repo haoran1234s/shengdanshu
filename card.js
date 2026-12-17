@@ -1,4 +1,29 @@
-(()=>{
+(async()=>{
+const mail=$('#mail')
+mail.disabled=true
+async function artwork(src){
+  const img=new Image()
+  img.src=src
+  await img.decode()
+  return img
+}
+const [arch,cast,village]=await Promise.all([artwork('theatre.png'),artwork('cast.png'),artwork('village.png'),document.fonts.load('58px Script')])
+// 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
+function print(c,index,x,y,w,h){
+  const regions=[
+    [0,20,506,1000,'M0 0H500L509 519L438 687V1024H0Z'],
+    [440,0,556,1000,'M511 0H995V1024H444V704L510 511Z'],
+    [990,286,546,612,'M990 286H1536V900H990Z']
+  ]
+  const [left,top,width,height,outline]=regions[index]
+  c.save()
+  c.translate(x,y)
+  c.scale(w/width,h/height)
+  c.translate(-left,-top)
+  c.clip(new Path2D(outline))
+  c.drawImage(cast,0,0)
+  c.restore()
+}
 const dialog=$('#card'), stage=$('#stage'), hint=$('#hint')
 const red='#94132a', gold='#ffd47c', ivory='#fff1d0'
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(32,1,.1,100)
@@ -35,35 +60,50 @@ function sheet(parent,w,h,x,y,z,paint){
   return m
 }
 const cover=groupAt(book,0,-2.5,.04)
+// 夹在封面与内页之间的纸芯沿同一折痕翻转。
+part(cover,cube,0xf1cf87,0,2.5,0,7.99,4.99,.046)
+for(let i=0;i<4;i++){
+  part(book,cube,i%2?0x751931:0xffdc88,0,0,-.13-i*.036,7.99,4.99,.035)
+}
 const front=sheet(cover,8,5,0,2.5,.025,({c,box,path,dot,label,gradient,foil})=>{
-  box(0,0,800,500,gradient(0,0,0,500,'#fff6dc','#e4ba83'))
-  for(let i=-20;i<810;i+=48){
-    for(const y of [5,479])path('M'+i+' '+y+'h22l-10 16h-22z',i%96===-20?red:'#17415a')
+  box(0,0,800,500,'#18132e')
+  c.drawImage(village,42,34,716,372)
+  print(c,1,312,141,159,272)
+  print(c,0,196,201,106,209)
+  print(c,2,490,244,151,170)
+  c.drawImage(arch,28,13,744,403)
+  box(19,406,762,76,'#211431')
+  for(const n of [7,14,24]){
+    c.strokeStyle=foil;c.lineWidth=n===14?4:1;c.strokeRect(n,n,800-n*2,500-n*2)
   }
-  path('M0 478L400 166L800 478',ivory,'#c19465')
-  c.shadowColor='#4f160570';c.shadowBlur=22;c.shadowOffsetY=9
-  path('M0 0H800L430 286Q400 306 370 286Z',gradient(0,0,0,300,'#fffbeb','#f5d9ae'),'#c1905e')
-  c.shadowBlur=c.shadowOffsetY=0
-  label('N O R T H   P O L E   •   2 5   D E C',400,72,'20px Georgia',red)
-  label('A Christmas Letter',400,151,'58px Script',red)
-  dot(400,282,68,'#771020')
-  dot(400,277,64,gradient(360,220,440,335,'#ff5540','#ac0c20','#630b1c'))
-  dot(400,277,53,foil);dot(400,277,51,red)
-  label('❄',400,302,'70px serif',gold)
-  label('致  ·  在 星 光 下 的 你',400,418,'30px SimSun,serif',red)
+  label('✦   T H E   C H R I S T M A S   ✦',400,429,'16px Georgia',foil)
+  label('S P E C T A C U L A R',400,466,'bold 31px Georgia',foil)
+  c.translate(672,390);c.rotate(-.22)
+  box(-93,-35,186,70,ivory)
+  c.strokeStyle=red;c.strokeRect(-86,-28,172,56)
+  label('ADMIT ONE',0,-3,'bold 20px Georgia',red)
+  label('N O Ë L    •    1 2 . 2 5',0,18,'12px Georgia',red)
+  dot(-90,0,27,red);label('❄',-90,12,'34px serif',gold)
 })
 const inside=sheet(cover,8,5,0,2.5,-.025,({c,box,label,gradient,foil})=>{
   c.translate(0,500);c.scale(1,-1)
   box(0,0,800,500,gradient(0,0,0,500,'#470315','#a11326','#65031b'))
   c.strokeStyle=foil
   for(const n of [9,17])c.strokeRect(n,n,800-2*n,500-2*n)
+  c.globalAlpha=.14
+  c.drawImage(village,0,0,800,500)
+  c.globalAlpha=1
+  for(const x of [48,752]){
+    for(let i=0;i<8;i++)label('✦',x,112+i*44,(12+i%3*5)+'px serif',foil)
+  }
   label('Merry Christmas',400,292,'89px Script',foil)
   label('愿每个冬夜，都有一盏灯为你而亮。',400,375,'38px SimSun,serif',ivory)
   label('✦    ──────    ❄    ──────    ✦',400,445,'23px serif',gold)
 })
 const back=groupAt(book,0,-2.5,0)
 part(back,cube,0x7e1120,0,2.5,-.06,8,5,.11)
-const sky=new T.Mesh(new T.PlaneGeometry(7.96,4.95),new T.MeshBasicMaterial({map:lake.clone()}))
+const sky=new T.Mesh(new T.PlaneGeometry(7.96,4.95),new T.MeshBasicMaterial({map:new T.Texture(village)}))
+sky.material.map.colorSpace=T.SRGBColorSpace
 sky.material.map.repeat.set(1,1)
 sky.material.map.needsUpdate=true
 sky.position.y=2.5
@@ -87,39 +127,7 @@ function fold(depth,height,paint,width=8,x=0){
   layers.push(pivot)
   return sheet(pivot,width,height,0,height/2,0,paint)
 }
-fold(.32,2.8,({c,path,box,dot})=>{
-  path('M0 232 Q170 90 390 225 Q610 120 800 196V280H0Z','#bfd8eb')
-  for(const x of [122,220,500,594]){
-    c.save();c.translate(x,175+Math.sin(x)*20)
-    box(0,0,62,52,'#963f27')
-    path('M-9 3L31 -38L71 3Z','#572428',ivory,9)
-    for(const a of [8,39]){c.shadowColor='orange';c.shadowBlur=15;box(a,12,14,20,'#ffdb69')}
-    c.restore()
-  }
-  path('M0 212 Q280 246 520 211 T800 218 V280H0Z','#edf8ff')
-})
-function pine({c,path,dot,label,gradient},x,y,k){
-  c.save();c.translate(x,y);c.scale(k,k)
-  for(let i=4;i>=0;i--){
-    const r=48+24*i,b=-245+56*i
-    c.save();c.translate(0,b);c.scale(r/110,1)
-    const d='M0 -113Q-52 -26 -110 -3Q-92 18 -61 8Q-32 36 0 14Q36 36 61 8Q94 18 110 -3Q50 -26 0 -113'
-    c.shadowBlur=11;c.shadowColor='#05172888';c.shadowOffsetY=6
-    path(d,gradient(-110,0,110,0,'#003b39','#21765b','#003531'),gold,1.4)
-    c.shadowBlur=c.shadowOffsetY=0
-    path('M-95 -18Q0 28 95 -18',null,gold,2)
-    for(let n=-3;n<=3;n++){
-      const h=2-n*n*2
-      dot(n*27,h,7,n%2?gold:red);dot(n*27-2,h-2,2,ivory)
-    }
-    c.restore()
-  }
-  c.shadowColor='#ffa41b';c.shadowBlur=25
-  label('★',0,-318,'80px serif',gold)
-  c.restore()
-}
-fold(.6,3.2,o=>{for(const x of [152,644,240,550])pine(o,x,307,x%3?.54:.68)})
-const evergreen=fold(.94,4.1,o=>pine(o,180,394,.94),3.6)
+const evergreen=fold(.69,3.64,({c})=>print(c,1,0,0,216,364),2.16)
 const curtains=[]
 for(const sign of [-1,1]){
   const hinge=groupAt(pop,sign*3.84,0,1.13)
@@ -141,53 +149,21 @@ for(const sign of [-1,1]){
     v.setX(i,v.getX(i)+sign*.62*Math.exp(-((v.getY(i)+.8)**2)))
   }
 }
-fold(1.28,5.38,({c,box,path,dot,label,foil,gradient})=>{
-  for(const x of [0,722]){
-    box(x,44,78,494,gradient(x,0,x+78,0,'#60051c','#b7162b','#540019'))
-    for(const d of [5,19,59,71])box(x+d,52,3,475,foil)
-    for(const y of [60,94,449,517])box(x,y,78,11,foil)
-    for(const y of [138,253,369])label('✦',x+39,y,'32px serif',gold)
-  }
-  path('M0 40H800V140Q650 13 400 102Q150 13 0 140Z',red,foil,6)
-  for(let i=0;i<5;i++){
-    c.save();c.translate(65+i*134,45)
-    path('M0 0Q67 127 134 0Z',gradient(0,0,0,64,'#6d0316','#ce2331','#76001e'),foil,4)
-    c.restore()
-  }
-  for(let i=0;i<26;i++)dot(12+i*31,52,4,ivory)
-  dot(400,64,57,foil);dot(400,64,51,red)
-  label('★',400,92,'82px serif',foil)
-})
-for(const side of [-1,1]){
-  fold(1.45,2.3,({box,dot,path,label,foil})=>{
-    box(23,136,54,84,'#142238')
-    box(25,83,50,74,red)
-    box(46,85,7,138,foil)
-    dot(50,69,29,'#ffc997')
-    box(19,10,62,45,'#101628')
-    box(17,46,66,8,foil)
-    label('★',50,41,'31px serif',gold)
-    for(const i of [-1,1]){
-      dot(50+i*12,66,3,'#152437')
-      box(42+i*32,92,16,52,red)
-      dot(50+i*32,145,9,ivory)
-      dot(50+i*12,80,8,'#32202a')
-    }
-    for(let i=0;i<3;i++)box(29,104+i*16,42,4,foil)
-    box(17,213,66,13,foil)
-  },1,side*2.47)
+fold(1.28,5.45,({c})=>c.drawImage(arch,0,0,800,545))
+const santa=fold(1.56,2.64,({c})=>print(c,0,0,0,142,264),1.42,-1.88)
+const deer=fold(1.74,2.18,({c})=>print(c,2,0,0,204,218),2.04,1.89)
+for(const mesh of [santa,deer,evergreen]){
+  mesh.material.alphaTest=.79
+  const shade=mesh.clone()
+  shade.material=mesh.material.clone()
+  shade.material.color.set(0x210818)
+  shade.material.transparent=true
+  shade.material.opacity=.36
+  shade.material.alphaTest=.29
+  shade.position.z=-.056
+  shade.position.x+=.045
+  mesh.parent.add(shade)
 }
-const santa=fold(1.6,1.8,({dot,box,path,foil,label})=>{
-  for(const x of [52,99]){dot(x,161,17,'#221328');dot(x,167,12,'#211420')}
-  dot(75,118,48,red);box(30,130,90,10,'#321522');box(65,126,20,17,foil)
-  path('M38 51Q55 -24 120 27L96 28L109 52Z','#e22329')
-  dot(121,26,11,ivory);dot(75,76,42,ivory);dot(75,66,30,'#ffbd88')
-  box(34,44,82,13,ivory)
-  for(const x of [64,86]){dot(x,69,4,'#291822');dot(x,86,13,'white')}
-  dot(75,78,8,'#fd6951');dot(31,122,13,ivory)
-  path('M101 104L132 76',null,red,19)
-  dot(133,75,14,ivory)
-},1.5,-.8)
 const flakes=new Float32Array(540)
 for(let i=0;i<flakes.length;i+=3){
   flakes[i]=rand()*6-3
@@ -213,8 +189,8 @@ function animate(now){
   const enter=ease(0,.28),open=ease(.32,.73),reveal=ease(.65,1)
   const w=cam.position.z*Math.tan(cam.fov*Math.PI/360)
   book.position.set((1-enter)*w*cam.aspect*.82,(enter-1)*w*.79+open*1.46,0)
-  book.rotation.set(.2*open+pitch*open,yaw*open+.08*Math.sin(now*.001)*open,(enter-1)*.32)
-  book.scale.setScalar(.1+.9*enter)
+  book.rotation.set(.31*(1-open)+(.2+pitch)*open,-.14*(1-open)+yaw*open+.08*Math.sin(now*.001), (enter-1)*.32+.08*(1-open))
+  book.scale.setScalar(.1+.9*enter+.1*enter*(1-open))
   cover.rotation.x=open*1.92
   front.material.side=T.FrontSide
   inside.material.side=T.BackSide
@@ -225,10 +201,11 @@ function animate(now){
     pivot.rotation.x=(1-k)*1.15
     pivot.position.z=pivot.userData.depth*open
   }
-  for(const curtain of curtains)curtain.scale.set(1-.62*reveal,open,1)
+  for(const curtain of curtains)curtain.scale.set(1-.84*reveal,open,1)
   northernLights.position.y=3.56+.08*Math.sin(now*.001)
   northernLights.material.opacity=.65+.34*Math.sin(now*.0016)
-  santa.rotation.z=.06*Math.sin(now*.004)
+  santa.parent.rotation.z=.032*Math.sin(now*.004)
+  deer.parent.rotation.z=.024*Math.cos(now*.003)
   evergreen.material.color.setScalar(.93+.07*Math.sin(now*.003))
   for(let i=1;i<flakes.length;i+=3)flakes[i]=(flakes[i]+4.2-dt*(.29+i%7*.06))%4.2
   snowfield.attributes.position.needsUpdate=true
@@ -240,7 +217,8 @@ function animate(now){
   }
   requestAnimationFrame(animate)
 }
-$('#mail').onclick=()=>{
+mail.disabled=false
+mail.onclick=()=>{
   if(!engine){
     engine=new T.WebGLRenderer({canvas:stage,alpha:true,antialias:true})
     engine.setPixelRatio(Math.min(2,devicePixelRatio))
@@ -251,7 +229,7 @@ $('#mail').onclick=()=>{
   yaw=pitch=0
   target=.3
   last=performance.now()
-  hint.textContent='轻触火漆，打开来信'
+  hint.textContent='轻触票根，开启圣诞剧场'
   chime([72,79])
   requestAnimationFrame(animate)
 }
