@@ -9,8 +9,8 @@ if (!process.argv.includes('--offline')) {
 }
 let page = source.replace('<script src="three.min.js"></script>', () => '<script>/*'+read('THREE-LICENSE.txt')+'*/\n'+read('three.min.js')+'</script>')
 page = page.replace('<script src="card.js"></script>', () => '<script>\n'+read('card.js')+'\n</script>')
-for (const file of ['lake.png', 'GreatVibes.ttf','theatre.png','cast.png','village.png','express.png']) {
-  const type = file.endsWith('png') ? 'image/png' : 'font/ttf'
+for (const file of ['lake.webp', 'GreatVibes.ttf','theatre.webp','cast.webp','village.webp','express.webp']) {
+  const type = file.endsWith('webp') ? 'image/webp' : 'font/ttf'
   page = page.replace(file, 'data:' + type + ';base64,' + fs.readFileSync(file).toString('base64'))
 }
 // 上一版保留在首页，第二版独立发布。

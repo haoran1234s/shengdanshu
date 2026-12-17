@@ -36,7 +36,7 @@ async function artwork(src){
   await img.decode()
   return img
 }
-const [arch,cast,village,express]=await Promise.all([artwork('theatre.png'),artwork('cast.png'),artwork('village.png'),artwork('express.png'),document.fonts.load('58px Script')])
+const [arch,cast,village,express]=await Promise.all([artwork('theatre.webp'),artwork('cast.webp'),artwork('village.webp'),artwork('express.webp'),document.fonts.load('58px Script')])
 // 纸偶共用印刷图版，沿角色之间的空白裁出独立纸片。
 function print(c,index,x,y,w,h,mask){
   const regions=[
@@ -261,14 +261,10 @@ const snowfield=new T.BufferGeometry()
 snowfield.setAttribute('position',new T.BufferAttribute(flakes,3))
 pop.add(new T.Points(snowfield,new T.PointsMaterial({color:0xfff6d5,size:.032})))
 scene.add(new T.AmbientLight(0xffffff,2))
-const duration=4.2
-const finale=.825
-const batches=[
-  {start:.40,end:.60,items:[...lamps,evergreen],notes:[72,76,79]},
-  {start:.63,end:.825,items:[santa,deer,train],notes:[81,83,84]}
-]
-const layers=batches.flatMap(({start,end,items})=>items.map(mesh=>[mesh,start,end]))
-const cues=[[.16,[67,72]],...batches.map(b=>[b.start,b.notes]),[finale,[84,88,91,96]]]
+const duration=3.6
+const finale=.76
+const layers=[...lamps,evergreen,santa,deer,train]
+const cues=[[.16,[67,72]],[.46,[72,76,79]],[finale,[84,88,91,96]]]
 const foilColors=[0xffcf54,0xffe9ab,0xe02a43,0x40cba5,0xffaa33]
 const pieces=Array.from({length:220},(_,i)=>({
   side:i%2?1:-1,delay:rand()*.22,vx:rand()*9-5,vy:7+rand()*7,
@@ -372,9 +368,9 @@ function animate(now){
   pop.visible=open>.05
   // 台口从后页向前移动，纸偶从前页的折痕翻起，略微回弹。
   frame.parent.position.z=1.28*open
-  for(const [mesh,begin,end] of layers){
+  const k=ease(.46,finale)
+  for(const mesh of layers){
     const pivot=mesh.parent
-    const k=ease(begin,end)
     pivot.visible=k>0
     pivot.position.y=-Math.tan(1.92-Math.PI/2)*pivot.userData.depth+.03
     pivot.rotation.x=(1-k)*1.91-.11*Math.sin(k*Math.PI*2)**2*k
